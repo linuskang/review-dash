@@ -219,8 +219,8 @@ export default function ActionBar({
     const showSummary = mergeBlocked || awaitingApproval.length > 0 || pendingCount > 0;
 
     const btnSx = {
-        minHeight: 38,
-        px: 1.5,
+        minHeight: 36,
+        px: 1.75,
         whiteSpace: "nowrap",
         flexShrink: 0,
     } as const;
@@ -229,20 +229,23 @@ export default function ActionBar({
         <>
             <Paper
                 elevation={0}
-                sx={{
-                    position: "sticky",
-                    bottom: 12,
-                    zIndex: 10,
+                sx={(theme) => ({
                     display: "flex",
                     flexWrap: "wrap",
-                    gap: 0.75,
+                    gap: 1,
                     alignItems: "center",
-                    px: 1.5,
+                    px: 1.25,
                     py: 1,
                     borderRadius: "20px",
-                    bgcolor: "surfaceContainerHigh",
-                    backdropFilter: "blur(12px)",
-                }}
+                    border: "1px solid",
+                    borderColor: "outlineVariant",
+                    bgcolor:
+                        theme.palette.mode === "dark"
+                            ? "rgba(17, 22, 32, 0.72)"
+                            : "rgba(255, 255, 255, 0.78)",
+                    backdropFilter: "blur(14px)",
+                    boxShadow: "0 8px 24px rgba(0, 0, 0, 0.28)",
+                })}
             >
                 {showSummary && summary && (
                     <Tooltip
@@ -304,12 +307,17 @@ export default function ActionBar({
                             disabled={busy !== null}
                             onClick={updateBranch}
                             sx={{
-                                width: 38,
-                                height: 38,
+                                width: 36,
+                                height: 36,
+                                border: "1px solid",
+                                borderColor:
+                                    pr.mergeableState === "behind"
+                                        ? "warning.main"
+                                        : "outlineVariant",
                                 bgcolor:
                                     pr.mergeableState === "behind"
                                         ? "warning.main"
-                                        : "surfaceContainerHighest",
+                                        : "surfaceContainer",
                                 color:
                                     pr.mergeableState === "behind"
                                         ? "warning.contrastText"
@@ -318,7 +326,7 @@ export default function ActionBar({
                                     bgcolor:
                                         pr.mergeableState === "behind"
                                             ? "warning.dark"
-                                            : "action.selected",
+                                            : "surfaceContainerHighest",
                                 },
                             }}
                         >
@@ -334,13 +342,21 @@ export default function ActionBar({
                 <Tooltip title="Skip to next PR">
                     <span>
                         <Button
-                            variant="contained"
-                            color="inherit"
+                            variant="outlined"
                             size="small"
                             startIcon={<SkipNextRounded />}
                             disabled={busy !== null}
                             onClick={() => onSkipped?.()}
-                            sx={btnSx}
+                            sx={{
+                                ...btnSx,
+                                borderColor: "outlineVariant",
+                                bgcolor: "surfaceContainer",
+                                color: "text.primary",
+                                "&:hover": {
+                                    borderColor: "outline",
+                                    bgcolor: "surfaceContainerHighest",
+                                },
+                            }}
                         >
                             Skip
                         </Button>
@@ -374,24 +390,38 @@ export default function ActionBar({
                     </Tooltip>
                 )}
                 <Button
-                    variant="contained"
+                    variant="outlined"
                     color="error"
                     size="small"
                     startIcon={<CloseRounded />}
                     disabled={busy !== null}
                     onClick={() => setCloseOpen(true)}
-                    sx={btnSx}
+                    sx={{
+                        ...btnSx,
+                        "&:hover": {
+                            bgcolor: "error.main",
+                            borderColor: "error.main",
+                            color: "error.contrastText",
+                        },
+                    }}
                 >
                     Close
                 </Button>
                 <Button
-                    variant="contained"
+                    variant="outlined"
                     color={approved ? "success" : "primary"}
                     size="small"
                     startIcon={<CheckRounded />}
                     disabled={busy !== null || approved}
                     onClick={approve}
-                    sx={btnSx}
+                    sx={{
+                        ...btnSx,
+                        "&:hover": {
+                            bgcolor: approved ? "success.main" : "primary.main",
+                            borderColor: approved ? "success.main" : "primary.main",
+                            color: approved ? "success.contrastText" : "primary.contrastText",
+                        },
+                    }}
                 >
                     {approved ? "Approved" : "Approve"}
                 </Button>

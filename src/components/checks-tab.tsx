@@ -1,11 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
     Box,
     Button,
     Card,
     CardContent,
+    Chip,
     CircularProgress,
     Collapse,
     IconButton,
@@ -21,6 +22,7 @@ import RestartAltRounded from "@mui/icons-material/RestartAltRounded";
 import RemoveCircleOutlineRounded from "@mui/icons-material/RemoveCircleOutlineRounded";
 import OpenInNewRounded from "@mui/icons-material/OpenInNewRounded";
 import ArticleRounded from "@mui/icons-material/ArticleRounded";
+import ExpandMoreRounded from "@mui/icons-material/ExpandMoreRounded";
 import { api } from "@/lib/client";
 import type { ChecksPayload } from "@/lib/types";
 
@@ -101,12 +103,58 @@ export default function ChecksTab({
 }) {
     const [busy, setBusy] = useState<number | null>(null);
     const [logs, setLogs] = useState<Record<number, JobLogs[] | "loading" | undefined>>({});
+    const [checksOpen, setChecksOpen] = useState(true);
+    const initializedPr = useRef<number | null>(null);
+
+    useEffect(() => {
+        initializedPr.current = null;
+        setChecksOpen(true);
+    }, [prNumber]);
+
+    useEffect(() => {
+        if (!checks || initializedPr.current === prNumber) return;
+        const hasPendingApproval = checks.workflowRuns.some(
+            (r) =>
+                r.status === "waiting" ||
+                r.status === "action_required" ||
+                r.conclusion === "action_required",
+        );
+        const hasFailedWorkflow = checks.workflowRuns.some(
+            (r) =>
+                r.conclusion === "failure" &&
+                r.status !== "waiting" &&
+                r.status !== "action_required",
+        );
+        const allPassed =
+            checks.checkRuns.length > 0 &&
+            !hasPendingApproval &&
+            !hasFailedWorkflow &&
+            checks.checkRuns.every(
+                (r) =>
+                    r.status === "completed" &&
+                    ["success", "neutral", "skipped"].includes(r.conclusion ?? ""),
+            );
+        setChecksOpen(!allPassed);
+        initializedPr.current = prNumber;
+    }, [checks, prNumber]);
 
     if (!checks) {
         return (
-            <Stack sx={{ alignItems: "center", py: 6 }}>
-                <CircularProgress size={28} />
-            </Stack>
+            <Card
+                sx={{
+                    bgcolor: "surfaceContainerLow",
+                    border: "1px solid",
+                    borderColor: "outlineVariant",
+                    borderRadius: "16px",
+                }}
+            >
+                <Stack direction="row" spacing={1.25} sx={{ alignItems: "center", px: 2, py: 1.5 }}>
+                    <CircularProgress size={16} />
+                    <Typography variant="body2" sx={{ color: "text.secondary" }}>
+                        Loading CI checks…
+                    </Typography>
+                </Stack>
+            </Card>
         );
     }
 
@@ -154,17 +202,41 @@ export default function ChecksTab({
             r.status !== "action_required",
     );
 
+    const passedCount = checks.checkRuns.filter(
+        (r) =>
+            r.status === "completed" &&
+            ["success", "neutral", "skipped"].includes(r.conclusion ?? ""),
+    ).length;
+    const anyFailed = checks.checkRuns.some(
+        (r) =>
+            r.status === "completed" &&
+            r.conclusion &&
+            !["success", "neutral", "skipped"].includes(r.conclusion),
+    );
+    const allPassed =
+        checks.checkRuns.length > 0 &&
+        pendingApproval.length === 0 &&
+        failedRuns.length === 0 &&
+        passedCount === checks.checkRuns.length;
+
     return (
-        <Stack spacing={2.5}>
+        <Stack spacing={1.5}>
             {/* Runs awaiting maintainer approval */}
             {pendingApproval.length > 0 && (
-                <Card sx={{ bgcolor: "tertiaryContainer" }}>
-                    <CardContent sx={{ p: 2.5, "&:last-child": { pb: 2.5 } }}>
-                        <Typography variant="subtitle1" sx={{ color: "onTertiaryContainer", mb: 0.5 }}>
+                <Card
+                    sx={{
+                        bgcolor: "tertiaryContainer",
+                        border: "1px solid",
+                        borderColor: "outlineVariant",
+                        borderRadius: "16px",
+                    }}
+                >
+                    <CardContent sx={{ p: 2, "&:last-child": { pb: 2 } }}>
+                        <Typography variant="subtitle2" sx={{ color: "onTertiaryContainer", fontWeight: 700, mb: 0.25 }}>
                             {pendingApproval.length} workflow
                             {pendingApproval.length > 1 ? "s" : ""} waiting for approval
                         </Typography>
-                        <Typography variant="body2" sx={{ color: "onTertiaryContainer", opacity: 0.8, mb: 2 }}>
+                        <Typography variant="caption" sx={{ display: "block", color: "onTertiaryContainer", opacity: 0.85, mb: 1.5 }}>
                             GitHub holds CI from first-time contributors until a maintainer approves it.
                         </Typography>
                         <Stack spacing={1}>
@@ -172,13 +244,13 @@ export default function ChecksTab({
                                 <Stack
                                     key={run.id}
                                     direction="row"
-                                    spacing={1.5}
+                                    spacing={1.25}
                                     sx={{
                                         alignItems: "center",
                                         bgcolor: "surfaceContainerLow",
-                                        borderRadius: "16px",
-                                        px: 2,
-                                        py: 1.25,
+                                        borderRadius: "12px",
+                                        px: 1.5,
+                                        py: 0.875,
                                     }}
                                 >
                                     <Typography variant="body2" sx={{ flex: 1, fontWeight: 600 }}>
@@ -190,7 +262,7 @@ export default function ChecksTab({
                                         disabled={busy === run.id}
                                         startIcon={
                                             busy === run.id ? (
-                                                <CircularProgress size={16} color="inherit" />
+                                                <CircularProgress size={14} color="inherit" />
                                             ) : (
                                                 <PlayCircleFilledWhiteRounded />
                                             )
@@ -212,50 +284,119 @@ export default function ChecksTab({
             )}
 
             {/* Check runs */}
-            <Card sx={{ bgcolor: "surfaceContainerLow" }}>
-                <CardContent sx={{ p: 2.5, "&:last-child": { pb: 2.5 } }}>
-                    <Typography variant="subtitle1" sx={{ mb: 1.5 }}>
-                        Checks
-                    </Typography>
-                    {checks.checkRuns.length === 0 ? (
-                        <Typography variant="body2" sx={{ color: "text.secondary" }}>
-                            No check runs on the head commit yet.
+            <Card
+                sx={{
+                    bgcolor: "surfaceContainerLow",
+                    border: "1px solid",
+                    borderColor: "outlineVariant",
+                    borderRadius: "16px",
+                }}
+            >
+                <CardContent sx={{ px: 2, py: 1.5, "&:last-child": { pb: 1.5 } }}>
+                    <Stack
+                        direction="row"
+                        spacing={1}
+                        onClick={() => setChecksOpen((o) => !o)}
+                        sx={{
+                            alignItems: "center",
+                            cursor: "pointer",
+                            userSelect: "none",
+                            color: "text.secondary",
+                            "&:hover": { color: "text.primary" },
+                        }}
+                    >
+                        <Typography variant="subtitle2" sx={{ color: "inherit", fontWeight: 700, flex: 1 }}>
+                            CI checks
                         </Typography>
-                    ) : (
-                        <Stack spacing={0.5}>
-                            {checks.checkRuns.map((run) => (
-                                <Stack
-                                    key={run.id}
-                                    direction="row"
-                                    spacing={1.5}
-                                    sx={{ alignItems: "center", px: 1.25, py: 0.9, borderRadius: "14px" }}
-                                >
-                                    <StatusIcon status={run.status} conclusion={run.conclusion} />
-                                    <Typography variant="body2" sx={{ flex: 1, fontWeight: 550 }}>
-                                        {run.name}
-                                    </Typography>
-                                    <Typography variant="caption" sx={{ color: "text.secondary" }}>
-                                        {run.status === "completed"
-                                            ? run.conclusion
-                                            : run.status.replace("_", " ")}
-                                    </Typography>
-                                    <Tooltip title="View on GitHub">
-                                        <IconButton size="small" href={run.htmlUrl} target="_blank" rel="noopener noreferrer">
-                                            <OpenInNewRounded fontSize="small" />
-                                        </IconButton>
-                                    </Tooltip>
+                        {checks.checkRuns.length > 0 && (
+                            <Chip
+                                size="small"
+                                label={`${passedCount}/${checks.checkRuns.length}`}
+                                sx={{
+                                    fontWeight: 700,
+                                    height: 22,
+                                    bgcolor: allPassed
+                                        ? "successContainer"
+                                        : anyFailed
+                                          ? "errorContainer"
+                                          : "surfaceContainerHigh",
+                                    color: allPassed
+                                        ? "onSuccessContainer"
+                                        : anyFailed
+                                          ? "onErrorContainer"
+                                          : "text.secondary",
+                                }}
+                            />
+                        )}
+                        <Button
+                            variant="text"
+                            size="small"
+                            onClick={(e) => {
+                                e.stopPropagation();
+                                onRefresh();
+                            }}
+                            sx={{ minHeight: 26, px: 1, fontSize: 12 }}
+                        >
+                            Refresh
+                        </Button>
+                        <ExpandMoreRounded
+                            fontSize="small"
+                            sx={{
+                                transform: checksOpen ? "rotate(180deg)" : "none",
+                                transition: "transform 200ms",
+                            }}
+                        />
+                    </Stack>
+                    <Collapse in={checksOpen}>
+                        <Box sx={{ pt: 1 }}>
+                            {checks.checkRuns.length === 0 ? (
+                                <Typography variant="body2" sx={{ color: "text.secondary" }}>
+                                    No check runs on the head commit yet.
+                                </Typography>
+                            ) : (
+                                <Stack spacing={0.25}>
+                                    {checks.checkRuns.map((run) => (
+                                        <Stack
+                                            key={run.id}
+                                            direction="row"
+                                            spacing={1.25}
+                                            sx={{ alignItems: "center", px: 0.75, py: 0.5, borderRadius: "10px" }}
+                                        >
+                                            <StatusIcon status={run.status} conclusion={run.conclusion} />
+                                            <Typography variant="body2" sx={{ flex: 1, fontWeight: 550 }}>
+                                                {run.name}
+                                            </Typography>
+                                            <Typography variant="caption" sx={{ color: "text.secondary" }}>
+                                                {run.status === "completed"
+                                                    ? run.conclusion
+                                                    : run.status.replace("_", " ")}
+                                            </Typography>
+                                            <Tooltip title="View on GitHub">
+                                                <IconButton size="small" href={run.htmlUrl} target="_blank" rel="noopener noreferrer">
+                                                    <OpenInNewRounded fontSize="small" />
+                                                </IconButton>
+                                            </Tooltip>
+                                        </Stack>
+                                    ))}
                                 </Stack>
-                            ))}
-                        </Stack>
-                    )}
+                            )}
+                        </Box>
+                    </Collapse>
                 </CardContent>
             </Card>
 
             {/* Failed workflow runs with logs */}
             {failedRuns.length > 0 && (
-                <Card sx={{ bgcolor: "surfaceContainerLow" }}>
-                    <CardContent sx={{ p: 2.5, "&:last-child": { pb: 2.5 } }}>
-                        <Typography variant="subtitle1" sx={{ mb: 1.5 }}>
+                <Card
+                    sx={{
+                        bgcolor: "surfaceContainerLow",
+                        border: "1px solid",
+                        borderColor: "outlineVariant",
+                        borderRadius: "16px",
+                    }}
+                >
+                    <CardContent sx={{ px: 2, py: 1.5, "&:last-child": { pb: 1.5 } }}>
+                        <Typography variant="subtitle2" sx={{ color: "text.secondary", fontWeight: 700, mb: 1 }}>
                             Failed runs
                         </Typography>
                         <Stack spacing={1}>
@@ -267,9 +408,9 @@ export default function ChecksTab({
                                         key={run.id}
                                         sx={{
                                             bgcolor: "errorContainer",
-                                            borderRadius: "16px",
-                                            px: 2,
-                                            py: 1.25,
+                                            borderRadius: "12px",
+                                            px: 1.5,
+                                            py: 1,
                                         }}
                                     >
                                         <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
@@ -284,7 +425,7 @@ export default function ChecksTab({
                                                 variant="tonal"
                                                 startIcon={
                                                     state === "loading" ? (
-                                                        <CircularProgress size={16} color="inherit" />
+                                                        <CircularProgress size={14} color="inherit" />
                                                     ) : (
                                                         <ArticleRounded />
                                                     )
@@ -300,7 +441,7 @@ export default function ChecksTab({
                                                 disabled={busy === run.id}
                                                 startIcon={
                                                     busy === run.id ? (
-                                                        <CircularProgress size={16} color="inherit" />
+                                                        <CircularProgress size={14} color="inherit" />
                                                     ) : (
                                                         <RestartAltRounded />
                                                     )
@@ -325,12 +466,6 @@ export default function ChecksTab({
                     </CardContent>
                 </Card>
             )}
-
-            <Box sx={{ display: "flex", justifyContent: "flex-end" }}>
-                <Button variant="text" size="small" onClick={onRefresh}>
-                    Refresh checks
-                </Button>
-            </Box>
         </Stack>
     );
 }

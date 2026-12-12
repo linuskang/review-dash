@@ -47,22 +47,40 @@ export default function PrQueue({
                 display: "flex",
                 flexDirection: "column",
                 bgcolor: "surfaceContainerLow",
-                borderRadius: "28px",
-                p: 1.5,
+                borderRadius: "16px",
+                border: "1px solid",
+                borderColor: "outlineVariant",
                 overflow: "hidden",
             }}
         >
             <Stack
                 direction="row"
+                spacing={1}
                 sx={{
                     alignItems: "center",
-                    px: 1.5,
-                    pt: 1,
-                    pb: 1.5
+                    px: 2,
+                    py: 1.25,
+                    borderBottom: "1px solid",
+                    borderColor: "outlineVariant",
                 }}>
-                <Typography variant="h6" sx={{ flex: 1, lineHeight: 1.2 }}>
-                    Review Queue{loading ? "" : ` (${prs.length})`}
+                <Typography variant="subtitle1" sx={{ fontWeight: 700, lineHeight: 1.2 }}>
+                    Review Queue
                 </Typography>
+                {!loading && (
+                    <Chip
+                        size="small"
+                        label={prs.length}
+                        sx={{
+                            height: 20,
+                            fontSize: 11,
+                            fontWeight: 700,
+                            fontVariantNumeric: "tabular-nums",
+                            bgcolor: "surfaceContainerHigh",
+                            color: "text.secondary",
+                        }}
+                    />
+                )}
+                <Box sx={{ flex: 1 }} />
                 <Tooltip title="Refresh queue">
                     <IconButton onClick={onRefresh} size="small">
                         <RefreshRounded fontSize="small" />
@@ -77,9 +95,8 @@ export default function PrQueue({
                     flex: 1,
                     display: "flex",
                     flexDirection: { xs: "row", md: "column" },
-                    gap: { xs: 1, md: 0 },
-                    px: 0.5,
-                    py: 0,
+                    gap: { xs: 1, md: 0.5 },
+                    p: 1,
                 }}
                 disablePadding
             >
@@ -88,8 +105,8 @@ export default function PrQueue({
                         <Skeleton
                             key={i}
                             variant="rounded"
-                            height={86}
-                            sx={{ borderRadius: "24px", mb: 1 }}
+                            height={74}
+                            sx={{ borderRadius: "12px", mb: 0.5 }}
                         />
                     ))}
 
@@ -122,21 +139,32 @@ export default function PrQueue({
                                     onClick={() => onSelect(pr.number)}
                                     sx={{
                                         alignItems: "flex-start",
-                                        borderRadius: "24px",
-                                        mb: 0.75,
-                                        px: 2,
-                                        py: 1.5,
+                                        borderRadius: "12px",
+                                        px: 1.5,
+                                        py: 1.15,
+                                        border: "1px solid",
+                                        borderColor: active ? "primary.main" : "transparent",
+                                        "&:hover": {
+                                            bgcolor: active ? "primaryContainer" : "surfaceContainer",
+                                        },
                                         "&.Mui-selected": {
-                                            bgcolor: "secondaryContainer",
-                                            color: "onSecondaryContainer",
-                                            "&:hover": { bgcolor: "secondaryContainer" },
+                                            bgcolor: "primaryContainer",
+                                            color: "onPrimaryContainer",
+                                            "&:hover": { bgcolor: "primaryContainer" },
                                         },
                                     }}
                                 >
-                                    <Stack direction="row" spacing={1.5} sx={{ width: "100%", minWidth: 0, alignItems: "stretch" }}>
+                                    <Stack direction="row" spacing={1.25} sx={{ width: "100%", minWidth: 0, alignItems: "stretch" }}>
                                         <Box sx={{ flex: 1, minWidth: 0 }}>
                                             <Stack direction="row" spacing={0.5} sx={{ alignItems: "center", mb: 0.25 }}>
-                                                <Typography variant="caption" sx={{ fontWeight: 800, color: "text.primary" }}>
+                                                <Typography
+                                                    variant="caption"
+                                                    sx={{
+                                                        fontWeight: 700,
+                                                        fontVariantNumeric: "tabular-nums",
+                                                        color: active ? "onPrimaryContainer" : "primary.main",
+                                                    }}
+                                                >
                                                     #{pr.number}{pr.draft ? " · draft" : ""}
                                                 </Typography>
                                                 {pr.authorAssociation && ["FIRST_TIMER", "FIRST_TIME_CONTRIBUTOR"].includes(pr.authorAssociation) && (
@@ -148,10 +176,10 @@ export default function PrQueue({
                                                 )}
                                             </Stack>
                                             <Typography
-                                                variant="subtitle1"
+                                                variant="body2"
                                                 sx={{
-                                                    fontWeight: 700,
-                                                    lineHeight: 1.25,
+                                                    fontWeight: 600,
+                                                    lineHeight: 1.3,
                                                     display: "-webkit-box",
                                                     WebkitLineClamp: 2,
                                                     WebkitBoxOrient: "vertical",
@@ -161,13 +189,13 @@ export default function PrQueue({
                                             >
                                                 {pr.title}
                                             </Typography>
-                                            <Stack direction="row" spacing={1} sx={{ alignItems: "center", mb: 0.75 }}>
-                                                <Avatar src={pr.avatarUrl} sx={{ width: 22, height: 22 }} />
+                                            <Stack direction="row" spacing={0.75} sx={{ alignItems: "center", mb: pr.labels.length > 0 ? 0.75 : 0 }}>
+                                                <Avatar src={pr.avatarUrl} sx={{ width: 18, height: 18 }} />
                                                 <Typography variant="caption" sx={{ fontWeight: 600 }}>
                                                     {pr.author}
                                                 </Typography>
-                                                <Typography variant="caption" sx={{ color: "text.secondary" }}>
-                                                    {timeAgo(pr.createdAt)}
+                                                <Typography variant="caption" sx={{ color: active ? "onPrimaryContainer" : "text.secondary", opacity: active ? 0.8 : 1 }}>
+                                                    · {timeAgo(pr.createdAt)}
                                                 </Typography>
                                             </Stack>
                                             {pr.labels.length > 0 && (
@@ -191,12 +219,13 @@ export default function PrQueue({
                                                 </Stack>
                                             )}
                                         </Box>
-                                        <Stack sx={{ minWidth: 76, alignItems: "flex-end", justifyContent: "space-between" }}>
+                                        <Stack sx={{ minWidth: 72, alignItems: "flex-end", justifyContent: "space-between" }}>
                                             {pr.checks && pr.checks.total > 0 && (
                                                 <Typography
                                                     variant="caption"
                                                     sx={{
                                                         fontWeight: 700,
+                                                        fontVariantNumeric: "tabular-nums",
                                                         color:
                                                             pr.checks.failed > 0
                                                                 ? "error.main"

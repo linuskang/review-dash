@@ -12,7 +12,7 @@ import {
 import type {} from "@mui/material/themeCssVarsAugmentation";
 
 // ---------------------------------------------------------------------------
-// Material Design 3 (Expressive) color schemes — baseline purple seed #6750A4.
+// Material Design 3 — Crisp developer-focused slate & indigo color schemes.
 // ---------------------------------------------------------------------------
 
 declare module "@mui/material/styles" {
@@ -33,6 +33,7 @@ declare module "@mui/material/styles" {
         surfaceContainerHigh: string;
         surfaceContainerHighest: string;
         onSurfaceVariant: string;
+        outline: string;
         outlineVariant: string;
     }
     interface PaletteOptions {
@@ -52,6 +53,7 @@ declare module "@mui/material/styles" {
         surfaceContainerHigh?: string;
         surfaceContainerHighest?: string;
         onSurfaceVariant?: string;
+        outline?: string;
         outlineVariant?: string;
     }
 }
@@ -64,64 +66,64 @@ declare module "@mui/material/Button" {
 
 const md3 = {
     light: {
-        primary: "#6750A4",
+        primary: "#4F46E5",
         onPrimary: "#FFFFFF",
-        primaryContainer: "#EADDFF",
-        onPrimaryContainer: "#21005D",
-        secondary: "#625B71",
+        primaryContainer: "#E0E7FF",
+        onPrimaryContainer: "#1E1B4B",
+        secondary: "#475569",
         onSecondary: "#FFFFFF",
-        secondaryContainer: "#E8DEF8",
-        onSecondaryContainer: "#1D192B",
-        tertiary: "#7D5260",
-        tertiaryContainer: "#FFD8E4",
-        onTertiaryContainer: "#31111D",
-        error: "#B3261E",
+        secondaryContainer: "#E2E8F0",
+        onSecondaryContainer: "#0F172A",
+        tertiary: "#0284C7",
+        tertiaryContainer: "#E0F2FE",
+        onTertiaryContainer: "#0C4A6E",
+        error: "#DC2626",
         onError: "#FFFFFF",
-        errorContainer: "#F9DEDC",
-        onErrorContainer: "#410E0B",
-        success: "#146C2E",
-        successContainer: "#A6F2A5",
-        onSuccessContainer: "#002204",
-        surface: "#FEF7FF",
-        onSurface: "#1D1B20",
-        onSurfaceVariant: "#49454F",
+        errorContainer: "#FEE2E2",
+        onErrorContainer: "#7F1D1D",
+        success: "#16A34A",
+        successContainer: "#DCFCE7",
+        onSuccessContainer: "#14532D",
+        surface: "#F6F8FC",
+        onSurface: "#0F172A",
+        onSurfaceVariant: "#475569",
         surfaceContainerLowest: "#FFFFFF",
-        surfaceContainerLow: "#F7F2FA",
-        surfaceContainer: "#F3EDF7",
-        surfaceContainerHigh: "#ECE6F0",
-        surfaceContainerHighest: "#E6E0E9",
-        outline: "#79747E",
-        outlineVariant: "#CAC4D0",
+        surfaceContainerLow: "#FFFFFF",
+        surfaceContainer: "#F1F5F9",
+        surfaceContainerHigh: "#E8EEF5",
+        surfaceContainerHighest: "#DCE4EF",
+        outline: "#94A3B8",
+        outlineVariant: "#E2E8F0",
     },
     dark: {
-        primary: "#D0BCFF",
-        onPrimary: "#381E72",
-        primaryContainer: "#4F378B",
-        onPrimaryContainer: "#EADDFF",
-        secondary: "#CCC2DC",
-        onSecondary: "#332D41",
-        secondaryContainer: "#4A4458",
-        onSecondaryContainer: "#E8DEF8",
-        tertiary: "#EFB8C8",
-        tertiaryContainer: "#633B48",
-        onTertiaryContainer: "#FFD8E4",
-        error: "#F2B8B5",
-        onError: "#601410",
-        errorContainer: "#8C1D18",
-        onErrorContainer: "#F9DEDC",
-        success: "#8EDB8F",
-        successContainer: "#005313",
-        onSuccessContainer: "#A6F2A5",
-        surface: "#141218",
-        onSurface: "#E6E0E9",
-        onSurfaceVariant: "#CAC4D0",
-        surfaceContainerLowest: "#0F0D13",
-        surfaceContainerLow: "#1D1B20",
-        surfaceContainer: "#211F26",
-        surfaceContainerHigh: "#2B2930",
-        surfaceContainerHighest: "#36343B",
-        outline: "#938F99",
-        outlineVariant: "#49454F",
+        primary: "#818CF8",
+        onPrimary: "#1E1B4B",
+        primaryContainer: "#2E2A69",
+        onPrimaryContainer: "#E0E7FF",
+        secondary: "#94A3B8",
+        onSecondary: "#0F172A",
+        secondaryContainer: "#1E293B",
+        onSecondaryContainer: "#E2E8F0",
+        tertiary: "#38BDF8",
+        tertiaryContainer: "#123347",
+        onTertiaryContainer: "#BAE6FD",
+        error: "#F87171",
+        onError: "#450A0A",
+        errorContainer: "#3E1A1E",
+        onErrorContainer: "#FECACA",
+        success: "#4ADE80",
+        successContainer: "#123524",
+        onSuccessContainer: "#BBF7D0",
+        surface: "#0B0E14",
+        onSurface: "#E2E8F0",
+        onSurfaceVariant: "#94A3B8",
+        surfaceContainerLowest: "#07090E",
+        surfaceContainerLow: "#111620",
+        surfaceContainer: "#161C28",
+        surfaceContainerHigh: "#1D2433",
+        surfaceContainerHighest: "#262F42",
+        outline: "#64748B",
+        outlineVariant: "#242D3D",
     },
 } as const;
 
@@ -156,17 +158,18 @@ function buildTheme(mode: PaletteMode): Theme {
             surfaceContainerHigh: c.surfaceContainerHigh,
             surfaceContainerHighest: c.surfaceContainerHighest,
             onSurfaceVariant: c.onSurfaceVariant,
+            outline: c.outline,
             outlineVariant: c.outlineVariant,
         },
-        shape: { borderRadius: 16 },
+        shape: { borderRadius: 12 },
         typography: {
             fontFamily: `var(--font-google-sans), "Roboto Flex", "Segoe UI", system-ui, sans-serif`,
-            h4: { fontWeight: 550, letterSpacing: -0.25 },
-            h5: { fontWeight: 550, letterSpacing: -0.15 },
-            h6: { fontWeight: 600, letterSpacing: -0.1 },
-            subtitle1: { fontWeight: 550 },
+            h4: { fontWeight: 600, letterSpacing: -0.3 },
+            h5: { fontWeight: 600, letterSpacing: -0.2 },
+            h6: { fontWeight: 600, letterSpacing: -0.15 },
+            subtitle1: { fontWeight: 600, letterSpacing: -0.05 },
             subtitle2: { fontWeight: 600 },
-            button: { fontWeight: 600, letterSpacing: 0.1 },
+            button: { fontWeight: 600, letterSpacing: 0 },
         },
         transitions: {
             easing: {
@@ -179,6 +182,16 @@ function buildTheme(mode: PaletteMode): Theme {
             MuiCssBaseline: {
                 styleOverrides: {
                     "::selection": { background: c.primaryContainer, color: c.onPrimaryContainer },
+                    "*": {
+                        scrollbarWidth: "thin",
+                        scrollbarColor: `${c.outlineVariant} transparent`,
+                    },
+                    "*::-webkit-scrollbar": { width: 6, height: 6 },
+                    "*::-webkit-scrollbar-track": { background: "transparent" },
+                    "*::-webkit-scrollbar-thumb": {
+                        backgroundColor: c.outlineVariant,
+                        borderRadius: 999,
+                    },
                 },
             },
             MuiButton: {
@@ -197,25 +210,30 @@ function buildTheme(mode: PaletteMode): Theme {
                     root: {
                         borderRadius: 999,
                         textTransform: "none",
-                        paddingInline: 22,
-                        transition: `all 200ms ${EMPHASIZED}`,
-                        "&:active": { transform: "scale(0.97)", borderRadius: 12 },
+                        paddingInline: 18,
+                        transition: `all 180ms ${EMPHASIZED}`,
+                        "&:active": { transform: "scale(0.98)", borderRadius: 10 },
                     },
                 },
             },
             MuiIconButton: {
                 styleOverrides: {
-                    root: { transition: `all 180ms ${EMPHASIZED}`, "&:active": { transform: "scale(0.92)" } },
+                    root: { transition: `all 160ms ${EMPHASIZED}`, "&:active": { transform: "scale(0.92)" } },
                 },
             },
             MuiChip: {
                 styleOverrides: {
-                    root: { borderRadius: 10, fontWeight: 550 },
+                    root: { borderRadius: 8, fontWeight: 600 },
                 },
             },
             MuiCard: {
+                defaultProps: { elevation: 0 },
                 styleOverrides: {
-                    root: { borderRadius: 28, backgroundImage: "none" },
+                    root: {
+                        borderRadius: 16,
+                        backgroundImage: "none",
+                        border: `1px solid ${c.outlineVariant}`,
+                    },
                 },
             },
             MuiPaper: {
@@ -223,54 +241,63 @@ function buildTheme(mode: PaletteMode): Theme {
             },
             MuiDialog: {
                 styleOverrides: {
-                    paper: { borderRadius: 28, backgroundImage: "none", backgroundColor: c.surfaceContainerHigh },
+                    paper: {
+                        borderRadius: 20,
+                        backgroundImage: "none",
+                        backgroundColor: c.surfaceContainerHigh,
+                        border: `1px solid ${c.outlineVariant}`,
+                    },
                 },
             },
             MuiMenu: {
                 styleOverrides: {
-                    paper: { borderRadius: 20, backgroundColor: c.surfaceContainer },
-                    list: { padding: 8 },
+                    paper: {
+                        borderRadius: 14,
+                        backgroundColor: c.surfaceContainer,
+                        border: `1px solid ${c.outlineVariant}`,
+                    },
+                    list: { padding: 6 },
                 },
             },
             MuiMenuItem: {
-                styleOverrides: { root: { borderRadius: 12 } },
+                styleOverrides: { root: { borderRadius: 8 } },
             },
             MuiListItemButton: {
                 styleOverrides: {
                     root: {
-                        borderRadius: 999,
-                        transition: `background-color 200ms ${EMPHASIZED}`,
+                        borderRadius: 12,
+                        transition: `background-color 180ms ${EMPHASIZED}, border-color 180ms ${EMPHASIZED}`,
                     },
                 },
             },
             MuiTabs: {
                 styleOverrides: {
-                    indicator: { height: 3, borderRadius: "3px 3px 0 0" },
+                    indicator: { height: 2.5, borderRadius: "2px 2px 0 0" },
                 },
             },
             MuiTab: {
                 styleOverrides: {
-                    root: { textTransform: "none", fontWeight: 600, minHeight: 44 },
+                    root: { textTransform: "none", fontWeight: 600, minHeight: 40 },
                 },
             },
             MuiOutlinedInput: {
                 styleOverrides: {
-                    root: { borderRadius: 16 },
+                    root: { borderRadius: 10 },
                 },
             },
             MuiTooltip: {
                 styleOverrides: {
-                    tooltip: { borderRadius: 8, backgroundColor: c.onSurface, color: c.surface },
+                    tooltip: { borderRadius: 8, backgroundColor: c.onSurface, color: c.surface, fontSize: 12 },
                 },
             },
             MuiAlert: {
-                styleOverrides: { root: { borderRadius: 16 } },
+                styleOverrides: { root: { borderRadius: 12 } },
             },
             MuiSnackbarContent: {
                 styleOverrides: { root: { borderRadius: 12 } },
             },
             MuiFab: {
-                styleOverrides: { root: { borderRadius: 20 } },
+                styleOverrides: { root: { borderRadius: 16 } },
             },
         },
     });

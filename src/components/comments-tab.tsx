@@ -86,6 +86,59 @@ export default function CommentsTab({
 
     return (
         <Stack spacing={2.5}>
+            {/* Composer */}
+            <Card sx={{ bgcolor: "surfaceContainerLow", }}>
+                <CardContent sx={{ p: 2, "&:last-child": { pb: 2 } }}>
+                    <Stack
+                        direction="row"
+                        spacing={1}
+                        sx={{
+                            alignItems: "center",
+                            mb: 1.5
+                       }}>
+                        <Button
+                            size="small"
+                            variant="tonal"
+                            startIcon={<QuickreplyRounded />}
+                            onClick={(e) => setMenuAnchor(e.currentTarget)}
+                        >
+                            Canned response
+                        </Button>
+                        <Tooltip title="Manage canned responses">
+                            <IconButton size="small" onClick={() => setManageOpen(true)}>
+                                <EditNoteRounded fontSize="small" />
+                            </IconButton>
+                        </Tooltip>
+                    </Stack>
+                    <TextField
+                        fullWidth
+                        multiline
+                        minRows={3}
+                        placeholder="Write a reply… (Markdown supported)"
+                        value={draft}
+                        onChange={(e) => setDraft(e.target.value)}
+                        onKeyDown={(e) => {
+                            if ((e.metaKey || e.ctrlKey) && e.key === "Enter") send();
+                       }}
+                    />
+                    <Stack
+                        direction="row"
+                        sx={{
+                            justifyContent: "flex-end",
+                            mt: 1.5
+                       }}>
+                        <Button
+                            variant="contained"
+                            endIcon={<SendRounded />}
+                            disabled={!draft.trim() || sending}
+                            onClick={send}
+                        >
+                            Comment
+                        </Button>
+                    </Stack>
+                </CardContent>
+            </Card>
+
             {/* Timeline */}
             <Stack spacing={1.5}>
                 {comments === null && events === null ? (
@@ -170,59 +223,6 @@ export default function CommentsTab({
                     )
                 )}
             </Stack>
-
-            {/* Composer */}
-            <Card sx={{ bgcolor: "surfaceContainerLow", }}>
-                <CardContent sx={{ p: 2, "&:last-child": { pb: 2 } }}>
-                    <Stack
-                        direction="row"
-                        spacing={1}
-                        sx={{
-                            alignItems: "center",
-                            mb: 1.5
-                       }}>
-                        <Button
-                            size="small"
-                            variant="tonal"
-                            startIcon={<QuickreplyRounded />}
-                            onClick={(e) => setMenuAnchor(e.currentTarget)}
-                        >
-                            Canned response
-                        </Button>
-                        <Tooltip title="Manage canned responses">
-                            <IconButton size="small" onClick={() => setManageOpen(true)}>
-                                <EditNoteRounded fontSize="small" />
-                            </IconButton>
-                        </Tooltip>
-                    </Stack>
-                    <TextField
-                        fullWidth
-                        multiline
-                        minRows={3}
-                        placeholder="Write a reply… (Markdown supported)"
-                        value={draft}
-                        onChange={(e) => setDraft(e.target.value)}
-                        onKeyDown={(e) => {
-                            if ((e.metaKey || e.ctrlKey) && e.key === "Enter") send();
-                       }}
-                    />
-                    <Stack
-                        direction="row"
-                        sx={{
-                            justifyContent: "flex-end",
-                            mt: 1.5
-                       }}>
-                        <Button
-                            variant="contained"
-                            endIcon={<SendRounded />}
-                            disabled={!draft.trim() || sending}
-                            onClick={send}
-                        >
-                            Comment
-                        </Button>
-                    </Stack>
-                </CardContent>
-            </Card>
 
             {/* Canned picker menu */}
             <Menu
@@ -390,7 +390,7 @@ function buildTimeline(comments: PrComment[], events: PrEvent[]): TimelineItem[]
         ...comments.map((c): TimelineItem => ({ type: "comment", data: c, date: c.createdAt })),
         ...events.map((e): TimelineItem => ({ type: "event", data: e, date: e.createdAt })),
     ];
-    items.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+    items.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
     return items;
 }
 

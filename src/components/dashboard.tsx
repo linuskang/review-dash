@@ -360,26 +360,27 @@ export default function Dashboard() {
               : `${activeCount} active`;
 
     return (
-        <Box sx={{ height: "100vh", display: "flex", flexDirection: "column", p: 1, gap: 1 }}>
+        <Box sx={{ height: "100vh", display: "flex", flexDirection: "column", p: 1.5, gap: 1.5 }}>
             {/* Top bar */}
             <Stack
                 direction="row"
                 spacing={2}
                 sx={{
                     alignItems: "center",
-                    px: 1,
+                    px: 0.75,
+                    minHeight: 42,
                 }}
             >
-                <Wordmark height={34} />
+                <Wordmark height={30} />
                 <Stack
                     direction="row"
                     spacing={0.5}
                     role="tablist"
                     aria-label="Repository switcher"
                     sx={{
-                        bgcolor: "surfaceContainerHigh",
+                        bgcolor: "surfaceContainer",
                         borderRadius: "999px",
-                        p: 0.5,
+                        p: 0.375,
                         border: "1px solid",
                         borderColor: "outlineVariant",
                     }}
@@ -394,20 +395,19 @@ export default function Dashboard() {
                                     size="small"
                                     onClick={() => handleSwitchRepo(t.key)}
                                     sx={{
-                                        minHeight: 32,
-                                        px: 2,
-                                        py: 0.5,
+                                        minHeight: 28,
+                                        px: 1.75,
+                                        py: 0.25,
                                         borderRadius: "999px",
-                                        fontWeight: 700,
+                                        fontWeight: 600,
                                         fontSize: 13,
-                                        bgcolor: active ? "primary.main" : "transparent",
-                                        color: active ? "primary.contrastText" : "text.secondary",
-                                        boxShadow: active ? 2 : 0,
+                                        bgcolor: active ? "primaryContainer" : "transparent",
+                                        color: active ? "onPrimaryContainer" : "text.secondary",
                                         "&:hover": {
                                             bgcolor: active
-                                                ? "primary.main"
-                                                : "surfaceContainerHighest",
-                                            color: active ? "primary.contrastText" : "text.primary",
+                                                ? "primaryContainer"
+                                                : "surfaceContainerHigh",
+                                            color: active ? "onPrimaryContainer" : "text.primary",
                                         },
                                     }}
                                 >
@@ -419,15 +419,31 @@ export default function Dashboard() {
                 </Stack>
                 <Box sx={{ flex: 1 }} />
                 <Tooltip title={mode === "dark" ? "Light mode" : "Dark mode"}>
-                    <IconButton onClick={toggle}>
-                        {mode === "dark" ? <LightModeRounded /> : <DarkModeRounded />}
+                    <IconButton
+                        size="small"
+                        onClick={toggle}
+                        sx={{
+                            border: "1px solid",
+                            borderColor: "outlineVariant",
+                            bgcolor: "surfaceContainerLow",
+                        }}
+                    >
+                        {mode === "dark" ? <LightModeRounded fontSize="small" /> : <DarkModeRounded fontSize="small" />}
                     </IconButton>
                 </Tooltip>
                 {me && (
                     <>
                         <Tooltip title={me.login}>
                             <IconButton onClick={(e) => setMenuAnchor(e.currentTarget)} sx={{ p: 0.25 }}>
-                                <Avatar src={me.avatarUrl} sx={{ width: 38, height: 38 }} />
+                                <Avatar
+                                    src={me.avatarUrl}
+                                    sx={{
+                                        width: 34,
+                                        height: 34,
+                                        border: "1px solid",
+                                        borderColor: "outlineVariant",
+                                    }}
+                                />
                             </IconButton>
                         </Tooltip>
                         <Menu
@@ -447,7 +463,7 @@ export default function Dashboard() {
             </Stack>
 
             {/* Body */}
-            <Stack direction={{ xs: "column", md: "row" }} spacing={2} sx={{ flex: 1, minHeight: 0, alignItems: "stretch" }}>
+            <Stack direction={{ xs: "column", md: "row" }} spacing={1.5} sx={{ flex: 1, minHeight: 0, alignItems: "stretch" }}>
                 <PrQueue
                     prs={prs}
                     selected={selected}
@@ -464,7 +480,9 @@ export default function Dashboard() {
                                 justifyContent: "center",
                                 height: "100%",
                                 bgcolor: "surfaceContainerLow",
-                                borderRadius: "28px",
+                                borderRadius: "16px",
+                                border: "1px solid",
+                                borderColor: "outlineVariant",
                                 textAlign: "center",
                                 p: 4
                             }}>

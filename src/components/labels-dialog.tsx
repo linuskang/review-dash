@@ -12,7 +12,7 @@ import {
     TextField,
     Typography,
 } from "@mui/material";
-import { api, getActiveRepo, type RepoKey } from "@/lib/client";
+import { api, contrastFor, getActiveRepo, type RepoKey } from "@/lib/client";
 import type { PrLabel, RepoLabel } from "@/lib/types";
 
 const GROUPS: [string, (name: string) => boolean][] = [
@@ -110,7 +110,7 @@ export function LabelsPicker({
                         <Typography
                             variant="subtitle2"
                             sx={{
-                                color: "text.secondary",
+                                color: "text.primary",
                                 display: "block",
                                 mb: 1,
                                 fontWeight: 700,
@@ -124,16 +124,34 @@ export function LabelsPicker({
                                 return (
                                     <Chip
                                         key={l.name}
+                                        icon={
+                                            active ? undefined : (
+                                                <Box
+                                                    component="span"
+                                                    sx={{
+                                                        width: 8,
+                                                        height: 8,
+                                                        borderRadius: "50%",
+                                                        bgcolor: `#${l.color}`,
+                                                        ml: "8px !important",
+                                                        flexShrink: 0,
+                                                    }}
+                                                />
+                                            )
+                                        }
                                         label={l.name}
                                         onClick={() => handleChipClick(l.name)}
                                         title={l.description || l.name}
                                         sx={{
                                             fontWeight: 600,
                                             border: "1.5px solid",
-                                            borderColor: active ? `#${l.color}` : "outlineVariant",
-                                            bgcolor: active ? `#${l.color}26` : "transparent",
-                                            color: active ? `#${l.color}` : "text.secondary",
-                                            "&:hover": { bgcolor: `#${l.color}33` },
+                                            borderColor: active ? `#${l.color}` : "outline",
+                                            bgcolor: active ? `#${l.color}` : "surfaceContainerLow",
+                                            color: active ? contrastFor(l.color) : "text.primary",
+                                            "&:hover": {
+                                                bgcolor: active ? `#${l.color}` : "surfaceContainerHighest",
+                                                borderColor: active ? `#${l.color}` : "text.secondary",
+                                            },
                                         }}
                                     />
                                 );

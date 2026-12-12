@@ -56,7 +56,9 @@ export default function PreviewColumn({ pr }: { pr: PrDetail | null }) {
                     alignItems: "center",
                     justifyContent: "center",
                     bgcolor: "surfaceContainerLow",
-                    borderRadius: "28px",
+                    borderRadius: "16px",
+                    border: "1px solid",
+                    borderColor: "outlineVariant",
                 }}
             >
                 <Tooltip title="Show website preview" placement="left">
@@ -76,20 +78,28 @@ export default function PreviewColumn({ pr }: { pr: PrDetail | null }) {
             style={{ flex: "2.5 1 0", minWidth: 360, flexShrink: 0, display: "flex", flexDirection: "column" }}
         >
             <Card
-                                sx={{
+                sx={{
                     flex: 1,
                     minHeight: 0,
                     display: "flex",
                     flexDirection: "column",
                     bgcolor: "surfaceContainerLow",
-                                        borderRadius: "28px",
+                    borderRadius: "16px",
+                    border: "1px solid",
+                    borderColor: "outlineVariant",
                     overflow: "hidden",
                 }}
             >
                 <Stack
                     direction="row"
                     spacing={0.5}
-                    sx={{ alignItems: "center", px: 2, pt: 1.5, pb: 0.5 }}
+                    sx={{
+                        alignItems: "center",
+                        px: 2,
+                        py: 1,
+                        borderBottom: "1px solid",
+                        borderColor: "outlineVariant",
+                    }}
                 >
                     <Typography variant="subtitle2" sx={{ flex: 1 }}>
                         Website preview
@@ -124,9 +134,9 @@ export default function PreviewColumn({ pr }: { pr: PrDetail | null }) {
                     </Tooltip>
                 </Stack>
 
-                <Box sx={{ flex: 1, minHeight: 0, px: 1.5, pb: 1.5, display: "flex", flexDirection: "column" }}>
+                <Box sx={{ flex: 1, minHeight: 0, p: 1.5, display: "flex", flexDirection: "column" }}>
                     {!pr ? (
-                        <Box sx={{ flex: 1, borderRadius: "20px", bgcolor: "surfaceContainer" }} />
+                        <Box sx={{ flex: 1, borderRadius: "16px", bgcolor: "surfaceContainer" }} />
                     ) : !previewUrl ? (
                         <Stack
                             sx={{
@@ -141,56 +151,39 @@ export default function PreviewColumn({ pr }: { pr: PrDetail | null }) {
                                 No preview link in the PR description.
                             </Typography>
                         </Stack>
+                    ) : showPreview ? (
+                        <Box
+                            sx={{
+                                flex: 1,
+                                minHeight: 0,
+                                borderRadius: "16px",
+                                overflow: "hidden",
+                                border: "1px solid",
+                                borderColor: "outlineVariant",
+                            }}
+                        >
+                            <Box
+                                key={previewKey}
+                                component="iframe"
+                                src={previewUrl}
+                                title="Website preview"
+                                sandbox="allow-scripts allow-same-origin"
+                                referrerPolicy="no-referrer"
+                                sx={{ width: "100%", height: "100%", border: 0, display: "block", bgcolor: "#fff" }}
+                            />
+                        </Box>
                     ) : (
-                        <>
-                            <Typography
-                                variant="caption"
-                                sx={{
-                                    color: "text.secondary",
-                                    mb: 1,
-                                    overflow: "hidden",
-                                    textOverflow: "ellipsis",
-                                    whiteSpace: "nowrap",
-                                }}
-                            >
-                                {previewUrl}
+                        <Stack
+                            sx={{
+                                flex: 1,
+                                alignItems: "center",
+                                justifyContent: "center",
+                            }}
+                        >
+                            <Typography variant="body2" sx={{ color: "text.secondary" }}>
+                                Preview hidden.
                             </Typography>
-                            {showPreview && (
-                                <Box
-                                    sx={{
-                                        flex: 1,
-                                        minHeight: 0,
-                                        borderRadius: "20px",
-                                        overflow: "hidden",
-                                        border: "1px solid",
-                                                                                bgcolor: "#fff",
-                                    }}
-                                >
-                                    <Box
-                                        key={previewKey}
-                                        component="iframe"
-                                        src={previewUrl}
-                                        title="Website preview"
-                                        sandbox="allow-scripts allow-same-origin"
-                                        referrerPolicy="no-referrer"
-                                        sx={{ width: "100%", height: "100%", border: 0 }}
-                                    />
-                                </Box>
-                            )}
-                            {!showPreview && (
-                                <Stack
-                                    sx={{
-                                        flex: 1,
-                                        alignItems: "center",
-                                        justifyContent: "center",
-                                    }}
-                                >
-                                    <Typography variant="body2" sx={{ color: "text.secondary" }}>
-                                        Preview hidden.
-                                    </Typography>
-                                </Stack>
-                            )}
-                        </>
+                        </Stack>
                     )}
                 </Box>
             </Card>

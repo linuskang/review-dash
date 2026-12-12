@@ -151,6 +151,8 @@ export default function ReviewPanel({
     const [checks, setChecks] = useState<ChecksPayload | null>(null);
     const [labelsOpen, setLabelsOpen] = useState(false);
     const [showRaw, setShowRaw] = useState(false);
+    const [showReqs, setShowReqs] = useState(false);
+    const initializedPr = useRef<number | null>(null);
     const refreshRef = useRef(onRefreshPr);
     refreshRef.current = onRefreshPr;
     const syncQueueRef = useRef(onSyncQueue);
@@ -187,12 +189,25 @@ export default function ReviewPanel({
         setComments(null);
         setEvents(null);
         setChecks(null);
+        initializedPr.current = null;
         setShowRaw(false);
+        setShowReqs(false);
         loadFiles();
         loadComments();
         loadEvents();
         loadChecks();
     }, [prNumber, loadFiles, loadComments, loadEvents, loadChecks]);
+
+    useEffect(() => {
+        if (!pr || pr.number !== prNumber || initializedPr.current === prNumber) return;
+        const p = parsePrBody(pr.body);
+        const bypass = pr.labels.some((l) => /bypass/i.test(l.name));
+        const reqsComplete =
+            p.requirements.length > 0 && p.requirements.every((r) => r.checked);
+        setShowRaw(!p.previewUrl || !p.purpose);
+        setShowReqs(!(reqsComplete || bypass));
+        initializedPr.current = prNumber;
+    }, [pr, prNumber]);
 
     useEffect(() => {
         if (!checks) return;
@@ -268,11 +283,13 @@ export default function ReviewPanel({
 
     const ownerCheck = pr ? checkPrOwner(pr.author, files, pr.labels) : null;
 
-    const validOk = pr
-        ? pr.mergeable !== false && !ciFailing && !ciNeedsApproval && ownerCheck?.ok !== false
-        : null;
-
-    const cardSx = { bgcolor: "surfaceContainerLow", borderRadius: "28px", p: 2.5 };
+    const cardSx = {
+        bgcolor: "surfaceContainerLow",
+        borderRadius: "16px",
+        border: "1px solid",
+        borderColor: "outlineVariant",
+        p: 2,
+    };
 
     return (
         <AnimatePresence mode="wait">
@@ -285,21 +302,29 @@ export default function ReviewPanel({
                 style={{ height: "100%", display: "flex", flexDirection: "column", minHeight: 0 }}
             >
                 {!pr ? (
-                    <Stack spacing={2} sx={{ p: 1 }}>
-                        <Skeleton variant="rounded" height={120} sx={{ borderRadius: "28px" }} />
-                        <Skeleton variant="rounded" height={320} sx={{ borderRadius: "28px" }} />
+                    <Stack spacing={1.5} sx={{ p: 0.5 }}>
+                        <Skeleton variant="rounded" height={120} sx={{ borderRadius: "16px" }} />
+                        <Skeleton variant="rounded" height={320} sx={{ borderRadius: "16px" }} />
                     </Stack>
                 ) : (
                     <>
                         <Box sx={{ flex: 1, minHeight: 0, overflowY: "auto", pr: 0.5 }}>
-                            <Stack spacing={2} sx={{ p: 1, pb: 2 }}>
+                            <Stack spacing={1.5} sx={{ pb: 2 }}>
                                 {/* Header card */}
                                 <Card sx={cardSx}>
-                                    <Stack direction="row" spacing={2} sx={{ alignItems: "center", mb: 1.5 }}>
-                                        <Avatar src={pr.avatarUrl} sx={{ width: 56, height: 56 }} />
+                                    <Stack direction="row" spacing={1.75} sx={{ alignItems: "center", mb: 1.25 }}>
+                                        <Avatar
+                                            src={pr.avatarUrl}
+                                            sx={{
+                                                width: 44,
+                                                height: 44,
+                                                border: "1px solid",
+                                                borderColor: "outlineVariant",
+                                            }}
+                                        />
                                         <Box sx={{ flex: 1, minWidth: 0 }}>
                                             <Stack direction="row" spacing={1} sx={{ alignItems: "center", mb: 0.25 }}>
-                                                <Typography variant="h5" noWrap title={pr.author}>
+                                                <Typography variant="h6" noWrap title={pr.author}>
                                                     {pr.author}
                                                 </Typography>
                                                 {pr.authorAssociation && (
@@ -340,18 +365,18 @@ export default function ReviewPanel({
 
                                     <Stack
                                         direction="row"
-                                        spacing={1.5}
+                                        spacing={1}
                                         useFlexGap
-                                        sx={{ flexWrap: "wrap", alignItems: "center", mb: 2 }}
+                                        sx={{ flexWrap: "wrap", alignItems: "center", mb: 1.5, fontVariantNumeric: "tabular-nums" }}
                                     >
-                                        <Typography variant="caption" sx={{ fontWeight: 800 }}>
+                                        <Typography variant="caption" sx={{ fontWeight: 700, color: "primary.main" }}>
                                             #{pr.number}
                                         </Typography>
                                         <Typography variant="caption" sx={{ color: "text.secondary" }}>
-                                            opened {timeAgo(pr.createdAt)}
+                                            · opened {timeAgo(pr.createdAt)}
                                         </Typography>
                                         <Typography variant="caption" sx={{ color: "text.secondary" }}>
-                                            {pr.changedFiles} file{pr.changedFiles === 1 ? "" : "s"} changed
+                                            · {pr.changedFiles} file{pr.changedFiles === 1 ? "" : "s"} changed
                                         </Typography>
                                         <Typography variant="caption" sx={{ color: "success.main", fontWeight: 700 }}>
                                             +{pr.additions}
@@ -379,10 +404,37 @@ export default function ReviewPanel({
                                             ok={ownerCheck?.ok ?? null}
                                         />
                                         <StatusPill
-                                            label={ciNeedsApproval ? "Checks (needs approval)" : "Checks"}
+                                            label={ciNeedsApproval ? "CI (needs approval)" : "CI"}
                                             ok={ciOk}
                                         />
-                                        <StatusPill label="Valid" ok={validOk} />
+                                    </Stack>
+
+                                    <Divider sx={{ my: 1.5 }} />
+
+                                    <Stack
+                                        direction="row"
+                                        spacing={0.75}
+                                        useFlexGap
+                                        sx={{ flexWrap: "wrap", alignItems: "center" }}
+                                    >
+                                        {pr.labels.length === 0 ? (
+                                            <Typography variant="caption" sx={{ color: "text.secondary" }}>
+                                                No labels
+                                            </Typography>
+                                        ) : (
+                                            pr.labels.map((l) => (
+                                                <LabelChip key={l.name} label={l} onClick={() => setLabelsOpen(true)} />
+                                            ))
+                                        )}
+                                        <Button
+                                            variant="text"
+                                            size="small"
+                                            startIcon={<LocalOfferRounded sx={{ fontSize: 14 }} />}
+                                            onClick={() => setLabelsOpen(true)}
+                                            sx={{ ml: "auto", minHeight: 26, px: 1, fontSize: 12, color: "text.secondary" }}
+                                        >
+                                            {pr.labels.length ? "Edit labels" : "Add labels"}
+                                        </Button>
                                     </Stack>
 
                                     {ownerCheck && ownerCheck.mismatches.length > 0 && (
@@ -406,24 +458,9 @@ export default function ReviewPanel({
                                     )}
                                 </Card>
 
-                                {/* Website + purpose card */}
+                                {/* Website + purpose + requirements + description card */}
                                 <Card sx={cardSx}>
                                     <Stack spacing={1.5}>
-                                        <Box>
-                                            <Typography variant="subtitle2" sx={{ color: "text.secondary", fontWeight: 700, mb: 0.5 }}>
-                                                Website preview
-                                            </Typography>
-                                            {parsed?.previewUrl ? (
-                                                <Link href={parsed.previewUrl} target="_blank" rel="noopener noreferrer" underline="hover" noWrap sx={{ display: "block", overflow: "hidden", textOverflow: "ellipsis" }}>
-                                                    {parsed.previewUrl}
-                                                </Link>
-                                            ) : (
-                                                <Typography variant="body2" sx={{ color: "error.main" }}>
-                                                    No preview link found.
-                                                </Typography>
-                                            )}
-                                        </Box>
-                                        <Divider />
                                         <Box>
                                             <Typography variant="subtitle2" sx={{ color: "text.secondary", fontWeight: 700, mb: 0.5 }}>
                                                 Website purpose
@@ -436,12 +473,105 @@ export default function ReviewPanel({
                                                 </Typography>
                                             )}
                                         </Box>
+                                        <Stack direction="row" spacing={1} sx={{ alignItems: "center", minWidth: 0 }}>
+                                            <Typography variant="caption" sx={{ color: "text.secondary", fontWeight: 700, flexShrink: 0 }}>
+                                                Preview:
+                                            </Typography>
+                                            {parsed?.previewUrl ? (
+                                                <Link
+                                                    href={parsed.previewUrl}
+                                                    target="_blank"
+                                                    rel="noopener noreferrer"
+                                                    underline="hover"
+                                                    variant="body2"
+                                                    noWrap
+                                                    sx={{ overflow: "hidden", textOverflow: "ellipsis" }}
+                                                >
+                                                    {parsed.previewUrl}
+                                                </Link>
+                                            ) : (
+                                                <Typography variant="body2" sx={{ color: "error.main" }}>
+                                                    No preview link found.
+                                                </Typography>
+                                            )}
+                                        </Stack>
+                                        <Divider />
+                                        <Box>
+                                            <Stack
+                                                direction="row"
+                                                spacing={1}
+                                                onClick={() => setShowReqs((s) => !s)}
+                                                sx={{ alignItems: "center", cursor: "pointer", userSelect: "none", py: 0.25, color: "text.secondary", "&:hover": { color: "text.primary" } }}
+                                            >
+                                                <Typography variant="subtitle2" sx={{ flex: 1, fontWeight: 700, color: "inherit" }}>
+                                                    Requirements
+                                                </Typography>
+                                                {hasBypass && (
+                                                    <Chip
+                                                        size="small"
+                                                        label="Bypassed"
+                                                        sx={{
+                                                            bgcolor: "tertiaryContainer",
+                                                            color: "onTertiaryContainer",
+                                                            fontWeight: 700,
+                                                            height: 22,
+                                                        }}
+                                                    />
+                                                )}
+                                                {parsed && parsed.requirements.length > 0 && (
+                                                    <Chip
+                                                        size="small"
+                                                        label={`${checkedCount}/${parsed.requirements.length}`}
+                                                        sx={{
+                                                            fontWeight: 700,
+                                                            height: 22,
+                                                            bgcolor: allChecked || hasBypass ? "successContainer" : "errorContainer",
+                                                            color: allChecked || hasBypass ? "onSuccessContainer" : "onErrorContainer",
+                                                        }}
+                                                    />
+                                                )}
+                                                <ExpandMoreRounded fontSize="small" sx={{ transform: showReqs ? "rotate(180deg)" : "none", transition: "transform 200ms" }} />
+                                            </Stack>
+                                            <Collapse in={showReqs}>
+                                                <Box sx={{ pt: 1 }}>
+                                                    {parsed && parsed.requirements.length === 0 ? (
+                                                        <Typography variant="body2" sx={{ color: "text.secondary" }}>
+                                                            No requirement checkboxes found.
+                                                        </Typography>
+                                                    ) : (
+                                                        <Stack spacing={0.25}>
+                                                            {parsed?.requirements.map((r, i) => (
+                                                                <Stack
+                                                                    key={i}
+                                                                    direction="row"
+                                                                    spacing={1}
+                                                                    sx={{
+                                                                        alignItems: "center",
+                                                                        px: 1,
+                                                                        py: 0.5,
+                                                                        borderRadius: "10px",
+                                                                        bgcolor: r.checked ? "transparent" : "errorContainer",
+                                                                    }}
+                                                                >
+                                                                    {r.checked ? (
+                                                                        <CheckCircleRounded sx={{ fontSize: 17, color: "success.main" }} />
+                                                                    ) : (
+                                                                        <CancelRounded sx={{ fontSize: 17, color: "onErrorContainer" }} />
+                                                                    )}
+                                                                    <Typography variant="body2">{r.label}</Typography>
+                                                                </Stack>
+                                                            ))}
+                                                        </Stack>
+                                                    )}
+                                                </Box>
+                                            </Collapse>
+                                        </Box>
                                         <Divider />
                                         <Box>
                                             <Stack
                                                 direction="row"
                                                 onClick={() => setShowRaw((s) => !s)}
-                                                sx={{ alignItems: "center", cursor: "pointer", userSelect: "none", py: 0.5, color: "text.secondary", "&:hover": { color: "text.primary" } }}
+                                                sx={{ alignItems: "center", cursor: "pointer", userSelect: "none", py: 0.25, color: "text.secondary", "&:hover": { color: "text.primary" } }}
                                             >
                                                 <Typography variant="subtitle2" sx={{ flex: 1, fontWeight: 700, color: "inherit" }}>
                                                     Full description
@@ -457,123 +587,33 @@ export default function ReviewPanel({
                                     </Stack>
                                 </Card>
 
-                                {/* Labels card */}
-                                <Card sx={cardSx}>
-                                    <Stack direction="row" spacing={1} sx={{ alignItems: "center", mb: 1.25 }}>
-                                        <Typography variant="subtitle2" sx={{ color: "text.secondary", fontWeight: 700, flex: 1 }}>
-                                            Labels
-                                        </Typography>
-                                        <Button
-                                            variant="tonal"
-                                            size="small"
-                                            startIcon={<LocalOfferRounded />}
-                                            onClick={() => setLabelsOpen(true)}
-                                            sx={{ minHeight: 32 }}
-                                        >
-                                            {pr.labels.length ? "Edit labels" : "Add labels"}
-                                        </Button>
-                                    </Stack>
-                                    <Stack direction="row" spacing={0.75} useFlexGap sx={{ flexWrap: "wrap" }}>
-                                        {pr.labels.length === 0 ? (
-                                            <Typography variant="body2" sx={{ color: "text.secondary" }}>
-                                                No labels.
-                                            </Typography>
-                                        ) : (
-                                            pr.labels.map((l) => (
-                                                <LabelChip key={l.name} label={l} onClick={() => setLabelsOpen(true)} />
-                                            ))
-                                        )}
-                                    </Stack>
-                                </Card>
-
-                                {/* Requirements card */}
-                                <Card sx={cardSx}>
-                                    <Stack direction="row" spacing={1} sx={{ alignItems: "center", mb: 1.25 }}>
-                                        <Typography variant="subtitle2" sx={{ color: "text.secondary", fontWeight: 700, flex: 1 }}>
-                                            Requirements
-                                        </Typography>
-                                        {hasBypass && (
-                                            <Chip
-                                                size="small"
-                                                label="Bypassed"
-                                                sx={{
-                                                    bgcolor: "tertiaryContainer",
-                                                    color: "onTertiaryContainer",
-                                                    fontWeight: 700,
-                                                    height: 22,
-                                                }}
-                                            />
-                                        )}
-                                        {parsed && parsed.requirements.length > 0 && (
-                                            <Chip
-                                                size="small"
-                                                label={`${checkedCount}/${parsed.requirements.length}`}
-                                                sx={{
-                                                    fontWeight: 700,
-                                                    height: 22,
-                                                    bgcolor: allChecked || hasBypass ? "successContainer" : "errorContainer",
-                                                    color: allChecked || hasBypass ? "onSuccessContainer" : "onErrorContainer",
-                                                }}
-                                            />
-                                        )}
-                                    </Stack>
-                                    {parsed && parsed.requirements.length === 0 ? (
-                                        <Typography variant="body2" sx={{ color: "text.secondary" }}>
-                                            No requirement checkboxes found.
-                                        </Typography>
-                                    ) : (
-                                        <Stack spacing={0.25}>
-                                            {parsed?.requirements.map((r, i) => (
-                                                <Stack
-                                                    key={i}
-                                                    direction="row"
-                                                    spacing={1}
-                                                    sx={{
-                                                        alignItems: "center",
-                                                        px: 1,
-                                                        py: 0.5,
-                                                        borderRadius: "10px",
-                                                        bgcolor: r.checked ? "transparent" : "errorContainer",
-                                                    }}
-                                                >
-                                                    {r.checked ? (
-                                                        <CheckCircleRounded sx={{ fontSize: 17, color: "success.main" }} />
-                                                    ) : (
-                                                        <CancelRounded sx={{ fontSize: 17, color: "onErrorContainer" }} />
-                                                    )}
-                                                    <Typography variant="body2">{r.label}</Typography>
-                                                </Stack>
-                                            ))}
-                                        </Stack>
-                                    )}
-                                </Card>
-
-                                {/* Checks */}
-                                <Box>
-                                    <Typography variant="subtitle2" sx={{ color: "text.secondary", fontWeight: 700, mb: 1, px: 0.5 }}>
-                                        Checks
-                                    </Typography>
-                                    <ChecksTab
-                                        prNumber={prNumber}
-                                        checks={checks}
-                                        onRefresh={() => {
-                                            loadChecks();
-                                            onRefreshPr();
-                                        }}
-                                    />
-                                </Box>
-
                                 {/* Files */}
                                 <Box>
-                                    <Typography variant="subtitle2" sx={{ color: "text.secondary", fontWeight: 700, mb: 1, px: 0.5 }}>
+                                    <Typography
+                                        variant="overline"
+                                        sx={{ display: "block", color: "text.secondary", fontWeight: 700, letterSpacing: 0.8, mb: 0.75, px: 0.5 }}
+                                    >
                                         Files changed
                                     </Typography>
                                     <FilesTab files={files} />
                                 </Box>
 
+                                {/* Checks */}
+                                <ChecksTab
+                                    prNumber={prNumber}
+                                    checks={checks}
+                                    onRefresh={() => {
+                                        loadChecks();
+                                        onRefreshPr();
+                                    }}
+                                />
+
                                 {/* Comments */}
                                 <Box>
-                                    <Typography variant="subtitle2" sx={{ color: "text.secondary", fontWeight: 700, mb: 1, px: 0.5 }}>
+                                    <Typography
+                                        variant="overline"
+                                        sx={{ display: "block", color: "text.secondary", fontWeight: 700, letterSpacing: 0.8, mb: 0.75, px: 0.5 }}
+                                    >
                                         Comments
                                     </Typography>
                                     <CommentsTab
@@ -588,23 +628,23 @@ export default function ReviewPanel({
                                     />
                                 </Box>
                             </Stack>
-                        </Box>
 
-                        <Box sx={{ pt: 1.5 }}>
-                            <ActionBar
-                                pr={pr}
-                                checks={checks}
-                                ownerBlocked={ownerCheck?.ok === false}
-                                onApproved={() => onRefreshPr()}
-                                onMerged={(alreadyApproved) => onMerge(pr, alreadyApproved)}
-                                onClosed={(selectedLabels, comment) =>
-                                    onClosePr(pr, selectedLabels, comment)
-                                }
-                                onSkipped={() => onSkip?.()}
-                                onRefreshPr={onRefreshPr}
-                                onRefreshChecks={loadChecks}
-                                notify={notify}
-                            />
+                            <Box sx={{ position: "sticky", bottom: 8, zIndex: 10, pt: 1 }}>
+                                <ActionBar
+                                    pr={pr}
+                                    checks={checks}
+                                    ownerBlocked={ownerCheck?.ok === false}
+                                    onApproved={() => onRefreshPr()}
+                                    onMerged={(alreadyApproved) => onMerge(pr, alreadyApproved)}
+                                    onClosed={(selectedLabels, comment) =>
+                                        onClosePr(pr, selectedLabels, comment)
+                                    }
+                                    onSkipped={() => onSkip?.()}
+                                    onRefreshPr={onRefreshPr}
+                                    onRefreshChecks={loadChecks}
+                                    notify={notify}
+                                />
+                            </Box>
                         </Box>
 
                         <LabelsDialog
