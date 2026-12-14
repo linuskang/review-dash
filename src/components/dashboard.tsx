@@ -32,7 +32,7 @@ import PreviewColumn from "./preview-column";
 import Wordmark from "./wordmark";
 import { useColorMode } from "./theme-registry";
 import { api, setActiveRepo, type RepoKey } from "@/lib/client";
-import type { PrDetail, QueuePr } from "@/lib/types";
+import type { PrDetail, QueuePage, QueuePr } from "@/lib/types";
 
 interface Me {
     login: string;
@@ -63,6 +63,11 @@ export default function Dashboard() {
     const [me, setMe] = useState<Me | null>(null);
     const [prs, setPrs] = useState<QueuePr[]>([]);
     const [loading, setLoading] = useState(true);
+    const [loadingMore, setLoadingMore] = useState(false);
+    const [hasMore, setHasMore] = useState(false);
+    const pageRef = useRef(1);
+    const queueGenRef = useRef(0);
+    const loadingMoreRef = useRef(false);
     const [selected, setSelected] = useState<number | null>(null);
     const [prDetail, setPrDetail] = useState<PrDetail | null>(null);
     const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
@@ -103,28 +108,68 @@ export default function Dashboard() {
 
     const loadQueue = useCallback(
         async (targetRepo: RepoKey = repoRef.current, silent = false) => {
+            const gen = ++queueGenRef.current;
+            loadingMoreRef.current = false;
+            setLoadingMore(false);
             if (!silent) setLoading(true);
             try {
-                const list = await api<QueuePr[]>("/api/prs", { repo: targetRepo });
-                if (repoRef.current !== targetRepo) return;
-                const visible = list.filter(
+                const res = await api<QueuePage>("/api/prs?page=1", { repo: targetRepo });
+                if (repoRef.current !== targetRepo || queueGenRef.current !== gen) return;
+                const visible = res.items.filter(
                     (p) => !inFlightSetRef.current.has(`${targetRepo}:${p.number}`),
                 );
+                pageRef.current = res.page;
+                setHasMore(res.hasMore);
                 setPrs(visible);
                 setSelected((sel) => {
                     if (sel && visible.some((p) => p.number === sel)) return sel;
                     return visible.length ? visible[0].number : null; // oldest open PR
                 });
             } catch (e) {
-                if (repoRef.current === targetRepo) {
+                if (repoRef.current === targetRepo && queueGenRef.current === gen) {
                     notify(e instanceof Error ? e.message : "Failed to load queue", "error");
                 }
             } finally {
-                if (!silent && repoRef.current === targetRepo) setLoading(false);
+                if (!silent && repoRef.current === targetRepo && queueGenRef.current === gen) {
+                    setLoading(false);
+                }
             }
         },
         [notify],
     );
+
+    const loadMore = useCallback(async () => {
+        if (loadingMoreRef.current || !hasMore) return;
+        const targetRepo = repoRef.current;
+        const gen = queueGenRef.current;
+        const nextPage = pageRef.current + 1;
+        loadingMoreRef.current = true;
+        setLoadingMore(true);
+        try {
+            const res = await api<QueuePage>(`/api/prs?page=${nextPage}`, { repo: targetRepo });
+            if (repoRef.current !== targetRepo || queueGenRef.current !== gen) return;
+            const visible = res.items.filter(
+                (p) => !inFlightSetRef.current.has(`${targetRepo}:${p.number}`),
+            );
+            pageRef.current = res.page;
+            setHasMore(res.hasMore);
+            setPrs((prev) => {
+                const seen = new Set(prev.map((p) => p.number));
+                const added = visible.filter((p) => !seen.has(p.number));
+                return added.length > 0 ? [...prev, ...added] : prev;
+            });
+            setSelected((sel) => sel ?? (visible.length ? visible[0].number : null));
+        } catch (e) {
+            if (repoRef.current === targetRepo && queueGenRef.current === gen) {
+                notify(e instanceof Error ? e.message : "Failed to load more PRs", "error");
+            }
+        } finally {
+            if (repoRef.current === targetRepo && queueGenRef.current === gen) {
+                loadingMoreRef.current = false;
+                setLoadingMore(false);
+            }
+        }
+    }, [hasMore, notify]);
 
     const loadPrDetail = useCallback(
         async (n: number, targetRepo: RepoKey = repoRef.current) => {
@@ -167,6 +212,7 @@ export default function Dashboard() {
             setRepo(nextRepo);
             window.localStorage.setItem("isd_repo", nextRepo);
             setPrs([]);
+            setHasMore(false);
             setSelected(null);
             setPrDetail(null);
             loadQueue(nextRepo);
@@ -469,6 +515,9 @@ export default function Dashboard() {
                     selected={selected}
                     onSelect={setSelected}
                     loading={loading}
+                    hasMore={hasMore}
+                    loadingMore={loadingMore}
+                    onLoadMore={loadMore}
                     onRefresh={() => loadQueue(repo)}
                 />
                 <Box sx={{ flex: "2 1 0", minWidth: 0, display: "flex", flexDirection: "column", minHeight: 0 }}>

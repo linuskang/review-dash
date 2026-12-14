@@ -1,6 +1,8 @@
-import { withAuth, pass } from "@/lib/api";
-import { gh, ghPaginate } from "@/lib/github";
-import type { QueuePr } from "@/lib/types";
+import { HttpError, isPositiveInt, withAuth, pass } from "@/lib/api";
+import { gh } from "@/lib/github";
+import type { QueuePage, QueuePr } from "@/lib/types";
+
+const PAGE_SIZE = 100;
 
 interface GhPull {
     number: number;
@@ -51,16 +53,43 @@ async function summarizeChecks(token: string, repo: string, sha: string): Promis
     };
 }
 
-/** Open PRs, oldest first, with CI and comment summaries. */
-export const GET = withAuth(async (_req, { session, repo }) => {
-    const [prs, issues] = await Promise.all([
-        ghPaginate<GhPull>(session.token, `/repos/${repo}/pulls?state=open&sort=created&direction=asc`, 3),
-        // The issues endpoint includes PRs along with their comment counts, saving a request per PR.
-        ghPaginate<{ number: number; comments: number }>(session.token, `/repos/${repo}/issues?state=open`, 5),
-    ]);
-    const commentCounts = new Map(issues.map((i) => [i.number, i.comments]));
+/** Open PRs, oldest first, 100 per page, with CI and comment summaries. */
+export const GET = withAuth(async (req, { session, repo }) => {
+    const rawPage = new URL(req.url).searchParams.get("page");
+    if (rawPage !== null && !isPositiveInt(rawPage)) {
+        throw new HttpError(400, "invalid_page");
+    }
+    const page = rawPage ? Number(rawPage) : 1;
 
-    const queue: QueuePr[] = await Promise.all(
+    const [prsRes, firstIssuesRes] = await Promise.all([
+        gh<GhPull[]>(
+            session.token,
+            `/repos/${repo}/pulls?state=open&sort=created&direction=asc&per_page=${PAGE_SIZE}&page=${page}`,
+        ),
+        // The issues endpoint includes PRs along with their comment counts, saving a request per PR.
+        gh<{ number: number; comments: number }[]>(
+            session.token,
+            `/repos/${repo}/issues?state=open&sort=created&direction=asc&per_page=${PAGE_SIZE}&page=${page}`,
+        ),
+    ]);
+    if (!prsRes.ok) return pass(prsRes);
+
+    const prs = Array.isArray(prsRes.data) ? prsRes.data : [];
+    const commentCounts = new Map<number, number>();
+    if (firstIssuesRes.ok && Array.isArray(firstIssuesRes.data)) {
+        for (const i of firstIssuesRes.data) commentCounts.set(i.number, i.comments);
+    }
+    if (firstIssuesRes.hasNext && prs.some((pr) => !commentCounts.has(pr.number))) {
+        const nextIssuesRes = await gh<{ number: number; comments: number }[]>(
+            session.token,
+            `/repos/${repo}/issues?state=open&sort=created&direction=asc&per_page=${PAGE_SIZE}&page=${page + 1}`,
+        );
+        if (nextIssuesRes.ok && Array.isArray(nextIssuesRes.data)) {
+            for (const i of nextIssuesRes.data) commentCounts.set(i.number, i.comments);
+        }
+    }
+
+    const items: QueuePr[] = await Promise.all(
         prs.map(async (pr) => ({
             number: pr.number,
             title: pr.title,
@@ -74,5 +103,6 @@ export const GET = withAuth(async (_req, { session, repo }) => {
             checks: await summarizeChecks(session.token, repo, pr.head.sha).catch(() => undefined),
         })),
     );
-    return pass({ status: 200, data: queue });
+    const payload: QueuePage = { items, page, hasMore: prsRes.hasNext };
+    return pass({ status: 200, data: payload });
 });

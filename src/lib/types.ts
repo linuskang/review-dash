@@ -16,6 +16,12 @@ export interface QueuePr {
     checks?: { total: number; passed: number; failed: number; pending: number };
 }
 
+export interface QueuePage {
+    items: QueuePr[];
+    page: number;
+    hasMore: boolean;
+}
+
 export interface PrDetail extends QueuePr {
     body: string | null;
     state: string;

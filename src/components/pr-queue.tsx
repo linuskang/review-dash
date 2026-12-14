@@ -4,7 +4,9 @@ import { AnimatePresence, motion } from "framer-motion";
 import {
     Avatar,
     Box,
+    Button,
     Chip,
+    CircularProgress,
     IconButton,
     List,
     ListItemButton,
@@ -26,12 +28,18 @@ export default function PrQueue({
     selected,
     onSelect,
     loading,
+    hasMore,
+    loadingMore,
+    onLoadMore,
     onRefresh,
 }: {
     prs: QueuePr[];
     selected: number | null;
     onSelect: (n: number) => void;
     loading: boolean;
+    hasMore: boolean;
+    loadingMore: boolean;
+    onLoadMore: () => void;
     onRefresh: () => void;
 }) {
     return (
@@ -69,7 +77,7 @@ export default function PrQueue({
                 {!loading && (
                     <Chip
                         size="small"
-                        label={prs.length}
+                        label={hasMore ? `${prs.length}+` : prs.length}
                         sx={{
                             height: 20,
                             fontSize: 11,
@@ -253,6 +261,32 @@ export default function PrQueue({
                         );
                     })}
                 </AnimatePresence>
+
+                {!loading && hasMore && (
+                    <Box sx={{ p: 0.75, flexShrink: 0, display: "flex", justifyContent: "center" }}>
+                        <Button
+                            size="small"
+                            variant="outlined"
+                            fullWidth
+                            disabled={loadingMore}
+                            onClick={onLoadMore}
+                            startIcon={loadingMore ? <CircularProgress size={14} thickness={5} /> : undefined}
+                            sx={{
+                                borderRadius: "12px",
+                                textTransform: "none",
+                                fontWeight: 600,
+                                borderColor: "outlineVariant",
+                                color: "text.secondary",
+                                "&:hover": {
+                                    borderColor: "primary.main",
+                                    bgcolor: "surfaceContainer",
+                                },
+                            }}
+                        >
+                            {loadingMore ? "Loading…" : "Load next 100"}
+                        </Button>
+                    </Box>
+                )}
             </List>
         </Box>
     );

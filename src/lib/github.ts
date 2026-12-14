@@ -30,6 +30,7 @@ export interface GhResult<T = unknown> {
     ok: boolean;
     status: number;
     data: T;
+    hasNext: boolean;
 }
 
 /** Call the GitHub REST API with the user's token. Never throws on HTTP errors; check `ok`. */
@@ -56,7 +57,9 @@ export async function gh<T = unknown>(token: string, path: string, init: Request
             data = text;
         }
     }
-    return { ok: res.ok, status: res.status, data: data as T };
+    const link = res.headers.get("link");
+    const hasNext = Boolean(link && /<[^>]+>;\s*rel="next"/.test(link));
+    return { ok: res.ok, status: res.status, data: data as T, hasNext };
 }
 
 /** Paginate a GitHub list endpoint (up to `maxPages` pages of 100). */
