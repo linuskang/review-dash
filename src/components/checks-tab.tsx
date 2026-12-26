@@ -92,6 +92,15 @@ function LogBlock({ jobs }: { jobs: JobLogs[] }) {
     );
 }
 
+function isFailedWorkflow(r: ChecksPayload["workflowRuns"][number]): boolean {
+    return (
+        r.status !== "waiting" &&
+        r.status !== "action_required" &&
+        !!r.conclusion &&
+        !["success", "neutral", "skipped", "action_required"].includes(r.conclusion)
+    );
+}
+
 export default function ChecksTab({
     prNumber,
     checks,
@@ -105,9 +114,14 @@ export default function ChecksTab({
     const [logs, setLogs] = useState<Record<number, JobLogs[] | "loading" | undefined>>({});
     const [checksOpen, setChecksOpen] = useState(true);
     const initializedPr = useRef<number | null>(null);
+    const autoFetchedRuns = useRef<Set<number>>(new Set());
+    const activePrRef = useRef(prNumber);
+    activePrRef.current = prNumber;
 
     useEffect(() => {
         initializedPr.current = null;
+        autoFetchedRuns.current.clear();
+        setLogs({});
         setChecksOpen(true);
     }, [prNumber]);
 
@@ -119,12 +133,7 @@ export default function ChecksTab({
                 r.status === "action_required" ||
                 r.conclusion === "action_required",
         );
-        const hasFailedWorkflow = checks.workflowRuns.some(
-            (r) =>
-                r.conclusion === "failure" &&
-                r.status !== "waiting" &&
-                r.status !== "action_required",
-        );
+        const hasFailedWorkflow = checks.workflowRuns.some(isFailedWorkflow);
         const allPassed =
             checks.checkRuns.length > 0 &&
             !hasPendingApproval &&
@@ -136,6 +145,32 @@ export default function ChecksTab({
             );
         setChecksOpen(!allPassed);
         initializedPr.current = prNumber;
+    }, [checks, prNumber]);
+
+    // Automatically fetch and display logs for failing workflow runs.
+    useEffect(() => {
+        if (!checks) return;
+        const toFetch = checks.workflowRuns.filter(
+            (r) => isFailedWorkflow(r) && !autoFetchedRuns.current.has(r.id),
+        );
+        if (toFetch.length === 0) return;
+
+        for (const run of toFetch) {
+            autoFetchedRuns.current.add(run.id);
+            setLogs((prev) => (prev[run.id] ? prev : { ...prev, [run.id]: "loading" }));
+            api<JobLogs[]>(`/api/pr/${prNumber}/checks/logs?runId=${run.id}`)
+                .then((jobs) => {
+                    if (activePrRef.current !== prNumber) return;
+                    setLogs((prev) => ({ ...prev, [run.id]: jobs }));
+                })
+                .catch(() => {
+                    if (activePrRef.current !== prNumber) return;
+                    setLogs((prev) => ({
+                        ...prev,
+                        [run.id]: [{ name: "Logs", htmlUrl: "", logs: "Could not load logs." }],
+                    }));
+                });
+        }
     }, [checks, prNumber]);
 
     if (!checks) {
@@ -195,12 +230,7 @@ export default function ChecksTab({
             r.status === "action_required" ||
             r.conclusion === "action_required",
     );
-    const failedRuns = checks.workflowRuns.filter(
-        (r) =>
-            r.conclusion === "failure" &&
-            r.status !== "waiting" &&
-            r.status !== "action_required",
-    );
+    const failedRuns = checks.workflowRuns.filter(isFailedWorkflow);
 
     const passedCount = checks.checkRuns.filter(
         (r) =>
@@ -456,6 +486,14 @@ export default function ChecksTab({
                                                 </IconButton>
                                             </Tooltip>
                                         </Stack>
+                                        {state === "loading" && (
+                                            <Stack direction="row" spacing={1} sx={{ alignItems: "center", pt: 1 }}>
+                                                <CircularProgress size={14} sx={{ color: "onErrorContainer" }} />
+                                                <Typography variant="caption" sx={{ color: "onErrorContainer", opacity: 0.85 }}>
+                                                    Loading failing job logs…
+                                                </Typography>
+                                            </Stack>
+                                        )}
                                         <Collapse in={open && state !== "loading"}>
                                             {state !== "loading" && state ? <LogBlock jobs={state} /> : null}
                                         </Collapse>

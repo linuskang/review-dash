@@ -37,7 +37,12 @@ export const GET = withAuth(async (req, { session, repo }) => {
     if (!jobsRes.ok) return pass(jobsRes);
 
     const jobs = (jobsRes.data as { jobs?: Record<string, unknown>[] }).jobs || [];
-    const failed = jobs.filter((j) => j.conclusion === "failure");
+    const failed = jobs.filter(
+        (j) =>
+            j.status === "completed" &&
+            !!j.conclusion &&
+            !["success", "neutral", "skipped"].includes(String(j.conclusion)),
+    );
 
     const results = await Promise.all(
         failed.map(async (job) => {

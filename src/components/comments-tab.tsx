@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
     Avatar,
     Button,
@@ -15,28 +15,18 @@ import {
     List,
     ListItem,
     ListItemText,
-    Menu,
-    MenuItem,
     Stack,
     TextField,
-    Tooltip,
     Typography,
 } from "@mui/material";
 import SendRounded from "@mui/icons-material/SendRounded";
 import SmartToyRounded from "@mui/icons-material/SmartToyRounded";
-import QuickreplyRounded from "@mui/icons-material/QuickreplyRounded";
 import EditNoteRounded from "@mui/icons-material/EditNoteRounded";
 import DeleteOutlineRounded from "@mui/icons-material/DeleteOutlineRounded";
 import AddRounded from "@mui/icons-material/AddRounded";
 import RestartAltRounded from "@mui/icons-material/RestartAltRounded";
 import { api, timeAgo } from "@/lib/client";
-import {
-    CANNED_CHANGED_EVENT,
-    DEFAULT_CANNED,
-    loadCanned,
-    resetCanned,
-    saveCanned,
-} from "@/lib/canned";
+import { DEFAULT_CANNED, resetCanned } from "@/lib/canned";
 import Markdown from "./markdown";
 import type { CannedResponse, PrComment, PrEvent } from "@/lib/types";
 
@@ -53,16 +43,6 @@ export default function CommentsTab({
 }) {
     const [draft, setDraft] = useState("");
     const [sending, setSending] = useState(false);
-    const [canned, setCanned] = useState<CannedResponse[]>(DEFAULT_CANNED);
-    const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
-    const [manageOpen, setManageOpen] = useState(false);
-
-    useEffect(() => {
-        const sync = () => setCanned(loadCanned());
-        sync();
-        window.addEventListener(CANNED_CHANGED_EVENT, sync);
-        return () => window.removeEventListener(CANNED_CHANGED_EVENT, sync);
-    }, []);
 
     const send = async () => {
         if (!draft.trim()) return;
@@ -79,59 +59,32 @@ export default function CommentsTab({
         }
     };
 
-    const insertCanned = (c: CannedResponse) => {
-        setDraft((d) => (d.trim() ? `${d}\n\n${c.body}` : c.body));
-        setMenuAnchor(null);
-    };
-
     return (
-        <Stack spacing={2.5}>
+        <Stack spacing={1.5}>
             {/* Composer */}
-            <Card sx={{ bgcolor: "surfaceContainerLow", }}>
-                <CardContent sx={{ p: 2, "&:last-child": { pb: 2 } }}>
-                    <Stack
-                        direction="row"
-                        spacing={1}
-                        sx={{
-                            alignItems: "center",
-                            mb: 1.5
-                       }}>
+            <Card sx={{ bgcolor: "surfaceContainerLow" }}>
+                <CardContent sx={{ p: 1.25, "&:last-child": { pb: 1.25 } }}>
+                    <Stack direction="row" spacing={1} sx={{ alignItems: "flex-end" }}>
+                        <TextField
+                            fullWidth
+                            size="small"
+                            multiline
+                            minRows={1}
+                            maxRows={6}
+                            placeholder="Write a reply… (Markdown supported)"
+                            value={draft}
+                            onChange={(e) => setDraft(e.target.value)}
+                            onKeyDown={(e) => {
+                                if ((e.metaKey || e.ctrlKey) && e.key === "Enter") send();
+                            }}
+                        />
                         <Button
                             size="small"
-                            variant="tonal"
-                            startIcon={<QuickreplyRounded />}
-                            onClick={(e) => setMenuAnchor(e.currentTarget)}
-                        >
-                            Canned response
-                        </Button>
-                        <Tooltip title="Manage canned responses">
-                            <IconButton size="small" onClick={() => setManageOpen(true)}>
-                                <EditNoteRounded fontSize="small" />
-                            </IconButton>
-                        </Tooltip>
-                    </Stack>
-                    <TextField
-                        fullWidth
-                        multiline
-                        minRows={3}
-                        placeholder="Write a reply… (Markdown supported)"
-                        value={draft}
-                        onChange={(e) => setDraft(e.target.value)}
-                        onKeyDown={(e) => {
-                            if ((e.metaKey || e.ctrlKey) && e.key === "Enter") send();
-                       }}
-                    />
-                    <Stack
-                        direction="row"
-                        sx={{
-                            justifyContent: "flex-end",
-                            mt: 1.5
-                       }}>
-                        <Button
                             variant="contained"
-                            endIcon={<SendRounded />}
+                            endIcon={<SendRounded sx={{ fontSize: 16 }} />}
                             disabled={!draft.trim() || sending}
                             onClick={send}
+                            sx={{ flexShrink: 0, minHeight: 36, px: 1.75 }}
                         >
                             Comment
                         </Button>
@@ -223,35 +176,6 @@ export default function CommentsTab({
                     )
                 )}
             </Stack>
-
-            {/* Canned picker menu */}
-            <Menu
-                anchorEl={menuAnchor}
-                open={Boolean(menuAnchor)}
-                onClose={() => setMenuAnchor(null)}
-                slotProps={{ paper: { sx: { maxHeight: 420, width: 340 } } }}
-            >
-                {canned.map((c) => (
-                    <MenuItem key={c.id} onClick={() => insertCanned(c)}>
-                        <ListItemText
-                            primary={c.title}
-                            secondary={c.reasonLabel || undefined}
-                            slotProps={{ secondary: { variant: "caption" } }}
-                        />
-                    </MenuItem>
-                ))}
-            </Menu>
-
-            {/* Manage dialog */}
-            <CannedManager
-                open={manageOpen}
-                onClose={() => setManageOpen(false)}
-                canned={canned}
-                onChange={(list) => {
-                    setCanned(list);
-                    saveCanned(list);
-               }}
-            />
         </Stack>
     );
 }
