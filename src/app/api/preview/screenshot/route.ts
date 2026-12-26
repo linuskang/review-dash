@@ -3,7 +3,7 @@ import { withAuth } from "@/lib/api";
 import { validatePreviewUrl } from "@/lib/preview";
 
 const CACHE_TTL_MS = 5 * 60 * 1000;
-const MAX_CACHE_ENTRIES = 40;
+const MAX_CACHE_ENTRIES = 60;
 
 interface CachedShot {
     bytes: ArrayBuffer;
@@ -37,7 +37,7 @@ async function captureWithCloudflare(
     apiToken: string,
 ): Promise<{ bytes: ArrayBuffer; contentType: string }> {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 30_000);
+    const timer = setTimeout(() => controller.abort(), 18_000);
     try {
         const res = await fetch(
             `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(accountId)}/browser-rendering/screenshot`,
@@ -50,11 +50,12 @@ async function captureWithCloudflare(
                 },
                 body: JSON.stringify({
                     url: targetUrl,
-                    viewport: { width: 1280, height: 800 },
-                    gotoOptions: { waitUntil: "networkidle2", timeout: 20_000 },
+                    viewport: { width: 1200, height: 800 },
+                    // "load" avoids hanging on analytics/websockets the way "networkidle2" does.
+                    gotoOptions: { waitUntil: "load", timeout: 12_000 },
                     screenshotOptions: {
                         type: "webp",
-                        quality: 85,
+                        quality: 75,
                         fullPage: true,
                     },
                 }),
@@ -72,38 +73,11 @@ async function captureWithCloudflare(
     }
 }
 
-async function captureWithThumIo(
-    targetUrl: string,
-): Promise<{ bytes: ArrayBuffer; contentType: string }> {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 25_000);
-    try {
-        const endpoint = `https://image.thum.io/get/width/1280/crop/1800/noanimate/${encodeURI(targetUrl)}`;
-        const res = await fetch(endpoint, {
-            signal: controller.signal,
-            headers: {
-                "User-Agent": "is-a-dev-review-dash/1.0 (+https://is-a.dev)",
-                Accept: "image/webp,image/png,image/*;q=0.8",
-            },
-        });
-        if (!res.ok) {
-            throw new Error(`Screenshot service failed (${res.status})`);
-        }
-        const contentType = res.headers.get("content-type") || "image/png";
-        if (!contentType.startsWith("image/")) {
-            throw new Error("Screenshot service did not return an image");
-        }
-        const bytes = await res.arrayBuffer();
-        return { bytes, contentType };
-    } finally {
-        clearTimeout(timer);
-    }
-}
-
 /**
  * GET /api/preview/screenshot?url=...&refresh=1
  * Captures a rendered screenshot of the target URL using Cloudflare Browser Rendering
- * (when CF_ACCOUNT_ID + CF_API_TOKEN are set) or falls back to thum.io.
+ * (when CF_ACCOUNT_ID + CF_API_TOKEN are set), or redirects to thum.io's progressive stream
+ * so the first frame paints immediately.
  */
 export const GET = withAuth(async (req) => {
     const searchParams = new URL(req.url).searchParams;
@@ -116,6 +90,17 @@ export const GET = withAuth(async (req) => {
     }
 
     const targetUrl = parsed.toString();
+    const accountId = process.env.CF_ACCOUNT_ID?.trim();
+    const apiToken = process.env.CF_API_TOKEN?.trim();
+
+    // Without Cloudflare Browser Rendering, redirect directly to thum.io's progressive stream
+    // (no server buffering, first frame renders in <1s).
+    if (!accountId || !apiToken) {
+        const maxAge = refresh ? "maxage/0" : "maxage/12";
+        const thumUrl = `https://image.thum.io/get/${maxAge}/width/1024/crop/1600/${encodeURI(targetUrl)}`;
+        return NextResponse.redirect(thumUrl, 302);
+    }
+
     if (!refresh) {
         const cached = getCached(targetUrl);
         if (cached) {
@@ -130,15 +115,8 @@ export const GET = withAuth(async (req) => {
         }
     }
 
-    const accountId = process.env.CF_ACCOUNT_ID?.trim();
-    const apiToken = process.env.CF_API_TOKEN?.trim();
-
     try {
-        const shot =
-            accountId && apiToken
-                ? await captureWithCloudflare(targetUrl, accountId, apiToken)
-                : await captureWithThumIo(targetUrl);
-
+        const shot = await captureWithCloudflare(targetUrl, accountId, apiToken);
         setCached(targetUrl, shot.bytes, shot.contentType);
         return new Response(shot.bytes, {
             status: 200,

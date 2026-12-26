@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import {
     Box,
@@ -26,6 +26,7 @@ import { parsePrBody } from "@/lib/parse";
 import type { PrDetail } from "@/lib/types";
 
 const STORAGE_KEY = "isd_preview_open";
+const MODE_STORAGE_KEY = "isd_preview_mode";
 
 type PreviewMode = "live" | "screenshot";
 
@@ -46,12 +47,18 @@ export default function PreviewColumn({ pr }: { pr: PrDetail | null }) {
     const [probe, setProbe] = useState<ProbeResult | null>(null);
     const [probing, setProbing] = useState(false);
     const [mode, setMode] = useState<PreviewMode>("live");
+    const preferredModeRef = useRef<PreviewMode>("live");
     const [shotLoading, setShotLoading] = useState(false);
     const [shotError, setShotError] = useState(false);
 
     useEffect(() => {
         const stored = window.localStorage.getItem(STORAGE_KEY);
         if (stored === "0") setOpen(false);
+        const storedMode = window.localStorage.getItem(MODE_STORAGE_KEY);
+        if (storedMode === "screenshot") {
+            preferredModeRef.current = "screenshot";
+            setMode("screenshot");
+        }
     }, []);
 
     const toggleOpen = () => {
@@ -69,39 +76,45 @@ export default function PreviewColumn({ pr }: { pr: PrDetail | null }) {
             ? null
             : parsedUrl;
 
-    // Probe headers on URL change to detect X-Frame-Options / CSP frame-ancestors and auto-switch to screenshot.
+    // Probe headers on URL change to detect X-Frame-Options / CSP frame-ancestors and HTTP status.
+    // When the user's preferred mode is "screenshot", start loading the screenshot immediately
+    // without waiting for the probe.
     useEffect(() => {
+        const saved =
+            typeof window !== "undefined" && window.localStorage.getItem(MODE_STORAGE_KEY) === "screenshot"
+                ? "screenshot"
+                : preferredModeRef.current;
+        preferredModeRef.current = saved;
+
         if (!previewUrl) {
             setProbe(null);
             setProbing(false);
-            setMode("live");
+            setMode(saved);
             setShotLoading(false);
             setShotError(false);
             return;
         }
         let cancelled = false;
-        setProbing(true);
+        const startInShot = saved === "screenshot";
+        setProbing(!startInShot);
         setProbe(null);
         setForceRefreshShot(false);
         setShotError(false);
+        setMode(saved);
+        setShotLoading(startInShot);
 
         api<ProbeResult>(`/api/preview/check?url=${encodeURIComponent(previewUrl)}`)
             .then((res) => {
                 if (cancelled) return;
                 setProbe(res);
-                if (res.frameBlocked) {
+                if (!startInShot && res.frameBlocked) {
                     setMode("screenshot");
                     setShotLoading(true);
-                } else {
-                    setMode("live");
-                    setShotLoading(false);
                 }
             })
             .catch(() => {
                 if (cancelled) return;
                 setProbe(null);
-                setMode("live");
-                setShotLoading(false);
             })
             .finally(() => {
                 if (!cancelled) setProbing(false);
@@ -113,8 +126,11 @@ export default function PreviewColumn({ pr }: { pr: PrDetail | null }) {
     }, [previewUrl]);
 
     const handleModeChange = (next: PreviewMode) => {
+        preferredModeRef.current = next;
+        window.localStorage.setItem(MODE_STORAGE_KEY, next);
         if (next === mode) return;
         setMode(next);
+        setProbing(false);
         if (next === "screenshot") {
             setShotError(false);
             setShotLoading(true);
