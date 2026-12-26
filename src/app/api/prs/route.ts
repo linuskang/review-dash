@@ -22,12 +22,25 @@ interface GhCheckRun {
     conclusion: string | null;
 }
 
+interface GhWorkflowRun {
+    id: number;
+    name: string;
+    head_sha: string;
+    status: string;
+    conclusion: string | null;
+}
+
 const PASSING = new Set(["success", "neutral", "skipped"]);
 
 /** Name of the CI check that only appears once a maintainer has approved/queued the workflow. */
 const REQUIRED_CHECK = "Tests";
 
-async function summarizeChecks(token: string, repo: string, sha: string): Promise<QueuePr["checks"]> {
+async function summarizeChecks(
+    token: string,
+    repo: string,
+    sha: string,
+    hasAwaitingWorkflow: boolean,
+): Promise<QueuePr["checks"]> {
     const res = await gh<{ check_runs?: GhCheckRun[] }>(
         token,
         `/repos/${repo}/commits/${encodeURIComponent(sha)}/check-runs?per_page=100`,
@@ -41,8 +54,8 @@ async function summarizeChecks(token: string, repo: string, sha: string): Promis
         if (!prev || run.id > prev.id) latest.set(run.name, run);
     }
     const runs = Array.from(latest.values());
-    // If check runs exist but the required one hasn't spawned yet, CI is awaiting approval or queued.
-    const missing = runs.length > 0 && !latest.has(REQUIRED_CHECK) ? 1 : 0;
+    // If check runs exist (or a workflow awaits approval) and the required one hasn't spawned yet, CI is awaiting approval or queued.
+    const missing = (runs.length > 0 || hasAwaitingWorkflow) && !latest.has(REQUIRED_CHECK) ? 1 : 0;
     const completed = runs.filter((r) => r.status === "completed");
 
     return {
@@ -61,7 +74,7 @@ export const GET = withAuth(async (req, { session, repo }) => {
     }
     const page = rawPage ? Number(rawPage) : 1;
 
-    const [prsRes, firstIssuesRes] = await Promise.all([
+    const [prsRes, firstIssuesRes, actionRequiredRes, waitingRes] = await Promise.all([
         gh<GhPull[]>(
             session.token,
             `/repos/${repo}/pulls?state=open&sort=created&direction=asc&per_page=${PAGE_SIZE}&page=${page}`,
@@ -70,6 +83,14 @@ export const GET = withAuth(async (req, { session, repo }) => {
         gh<{ number: number; comments: number }[]>(
             session.token,
             `/repos/${repo}/issues?state=open&sort=created&direction=asc&per_page=${PAGE_SIZE}&page=${page}`,
+        ),
+        gh<{ workflow_runs?: GhWorkflowRun[] }>(
+            session.token,
+            `/repos/${repo}/actions/runs?status=action_required&per_page=100`,
+        ),
+        gh<{ workflow_runs?: GhWorkflowRun[] }>(
+            session.token,
+            `/repos/${repo}/actions/runs?status=waiting&per_page=100`,
         ),
     ]);
     if (!prsRes.ok) return pass(prsRes);
@@ -89,19 +110,47 @@ export const GET = withAuth(async (req, { session, repo }) => {
         }
     }
 
+    // Group awaiting workflow runs by head_sha, keeping only the latest run per workflow name.
+    const rawAwaitingRuns: GhWorkflowRun[] = [
+        ...(actionRequiredRes.ok ? (actionRequiredRes.data.workflow_runs ?? []) : []),
+        ...(waitingRes.ok ? (waitingRes.data.workflow_runs ?? []) : []),
+    ];
+    const awaitingBySha = new Map<string, Map<string, GhWorkflowRun>>();
+    for (const run of rawAwaitingRuns) {
+        if (!run.head_sha) continue;
+        let byName = awaitingBySha.get(run.head_sha);
+        if (!byName) {
+            byName = new Map();
+            awaitingBySha.set(run.head_sha, byName);
+        }
+        const prev = byName.get(run.name);
+        if (!prev || run.id > prev.id) byName.set(run.name, run);
+    }
+
     const items: QueuePr[] = await Promise.all(
-        prs.map(async (pr) => ({
-            number: pr.number,
-            title: pr.title,
-            author: pr.user?.login ?? "ghost",
-            avatarUrl: pr.user?.avatar_url ?? "",
-            authorAssociation: pr.author_association,
-            createdAt: pr.created_at,
-            draft: pr.draft,
-            labels: (pr.labels ?? []).map((l) => ({ name: l.name, color: l.color })),
-            commentsCount: commentCounts.get(pr.number) ?? 0,
-            checks: await summarizeChecks(session.token, repo, pr.head.sha).catch(() => undefined),
-        })),
+        prs.map(async (pr) => {
+            const awaitingWorkflowRunIds = Array.from(
+                awaitingBySha.get(pr.head.sha)?.values() ?? [],
+            ).map((r) => r.id);
+            return {
+                number: pr.number,
+                title: pr.title,
+                author: pr.user?.login ?? "ghost",
+                avatarUrl: pr.user?.avatar_url ?? "",
+                authorAssociation: pr.author_association,
+                createdAt: pr.created_at,
+                draft: pr.draft,
+                labels: (pr.labels ?? []).map((l) => ({ name: l.name, color: l.color })),
+                commentsCount: commentCounts.get(pr.number) ?? 0,
+                checks: await summarizeChecks(
+                    session.token,
+                    repo,
+                    pr.head.sha,
+                    awaitingWorkflowRunIds.length > 0,
+                ).catch(() => undefined),
+                awaitingWorkflowRunIds,
+            };
+        }),
     );
     const payload: QueuePage = { items, page, hasMore: prsRes.hasNext };
     return pass({ status: 200, data: payload });

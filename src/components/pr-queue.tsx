@@ -17,6 +17,7 @@ import {
 } from "@mui/material";
 import RefreshRounded from "@mui/icons-material/RefreshRounded";
 import ChatBubbleOutlineRounded from "@mui/icons-material/ChatBubbleOutlineRounded";
+import PlayCircleFilledWhiteRounded from "@mui/icons-material/PlayCircleFilledWhiteRounded";
 import LabelChip from "./label-chip";
 import { timeAgo } from "@/lib/client";
 import type { QueuePr } from "@/lib/types";
@@ -30,8 +31,10 @@ export default function PrQueue({
     loading,
     hasMore,
     loadingMore,
+    approvingAllCi,
     onLoadMore,
     onRefresh,
+    onApproveAllCi,
 }: {
     prs: QueuePr[];
     selected: number | null;
@@ -39,9 +42,15 @@ export default function PrQueue({
     loading: boolean;
     hasMore: boolean;
     loadingMore: boolean;
+    approvingAllCi?: boolean;
     onLoadMore: () => void;
     onRefresh: () => void;
+    onApproveAllCi?: () => void;
 }) {
+    const prsNeedingApproval = prs.filter(
+        (p) => (p.awaitingWorkflowRunIds?.length ?? 0) > 0,
+    );
+
     return (
         <Box
             component="nav"
@@ -95,6 +104,43 @@ export default function PrQueue({
                     </IconButton>
                 </Tooltip>
             </Stack>
+
+            {!loading && prsNeedingApproval.length > 0 && onApproveAllCi && (
+                <Box
+                    sx={{
+                        px: 1.25,
+                        py: 1,
+                        borderBottom: "1px solid",
+                        borderColor: "outlineVariant",
+                        bgcolor: "surfaceContainer",
+                    }}
+                >
+                    <Button
+                        size="small"
+                        variant="contained"
+                        color="warning"
+                        fullWidth
+                        disabled={approvingAllCi}
+                        onClick={onApproveAllCi}
+                        startIcon={
+                            approvingAllCi ? (
+                                <CircularProgress size={14} color="inherit" />
+                            ) : (
+                                <PlayCircleFilledWhiteRounded />
+                            )
+                        }
+                        sx={{
+                            borderRadius: "10px",
+                            fontWeight: 700,
+                            textTransform: "none",
+                        }}
+                    >
+                        {approvingAllCi
+                            ? "Approving workflows…"
+                            : `Approve all CI (${prsNeedingApproval.length} PR${prsNeedingApproval.length === 1 ? "" : "s"})`}
+                    </Button>
+                </Box>
+            )}
 
             <List
                 sx={{

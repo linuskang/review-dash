@@ -14,6 +14,7 @@ export interface QueuePr {
     labels: PrLabel[];
     commentsCount?: number;
     checks?: { total: number; passed: number; failed: number; pending: number };
+    awaitingWorkflowRunIds?: number[];
 }
 
 export interface QueuePage {

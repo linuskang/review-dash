@@ -177,7 +177,18 @@ export default function ReviewPanel({
         api<ChecksPayload>(`/api/pr/${prNumber}/checks`)
             .then((payload) => {
                 setChecks(payload);
-                syncQueueRef.current?.({ checks: summarizeChecks(payload) });
+                const awaitingWorkflowRunIds = payload.workflowRuns
+                    .filter(
+                        (r) =>
+                            r.status === "waiting" ||
+                            r.status === "action_required" ||
+                            r.conclusion === "action_required",
+                    )
+                    .map((r) => r.id);
+                syncQueueRef.current?.({
+                    checks: summarizeChecks(payload),
+                    awaitingWorkflowRunIds,
+                });
             })
             .catch(() => {});
     }, [prNumber]);

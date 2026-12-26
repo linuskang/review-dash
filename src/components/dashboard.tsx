@@ -64,6 +64,7 @@ export default function Dashboard() {
     const [prs, setPrs] = useState<QueuePr[]>([]);
     const [loading, setLoading] = useState(true);
     const [loadingMore, setLoadingMore] = useState(false);
+    const [approvingAllCi, setApprovingAllCi] = useState(false);
     const [hasMore, setHasMore] = useState(false);
     const pageRef = useRef(1);
     const queueGenRef = useRef(0);
@@ -213,6 +214,7 @@ export default function Dashboard() {
             window.localStorage.setItem("isd_repo", nextRepo);
             setPrs([]);
             setHasMore(false);
+            setApprovingAllCi(false);
             setSelected(null);
             setPrDetail(null);
             loadQueue(nextRepo);
@@ -381,6 +383,74 @@ export default function Dashboard() {
         [enqueuePrAction],
     );
 
+    const handleApproveAllCi = useCallback(async () => {
+        const targetRepo = repoRef.current;
+        const prsToApprove = prs.filter((p) => (p.awaitingWorkflowRunIds?.length ?? 0) > 0);
+        const runIds = Array.from(
+            new Set(prsToApprove.flatMap((p) => p.awaitingWorkflowRunIds ?? [])),
+        );
+        if (runIds.length === 0) return;
+
+        setApprovingAllCi(true);
+        try {
+            const res = await api<{
+                approved: number[];
+                failed: { runId: number; error: string }[];
+            }>("/api/prs/approve-workflows", {
+                method: "POST",
+                body: JSON.stringify({ runIds }),
+                repo: targetRepo,
+            });
+            if (repoRef.current !== targetRepo) return;
+
+            const approvedSet = new Set(res.approved);
+            if (approvedSet.size > 0) {
+                setPrs((prev) =>
+                    prev.map((p) =>
+                        p.awaitingWorkflowRunIds?.length
+                            ? {
+                                  ...p,
+                                  awaitingWorkflowRunIds: p.awaitingWorkflowRunIds.filter(
+                                      (id) => !approvedSet.has(id),
+                                  ),
+                              }
+                            : p,
+                    ),
+                );
+            }
+
+            if (res.failed.length === 0) {
+                notify(
+                    `Approved CI workflows for ${prsToApprove.length} PR${prsToApprove.length === 1 ? "" : "s"}`,
+                );
+            } else if (res.approved.length > 0) {
+                notify(
+                    `Approved ${res.approved.length} workflow${res.approved.length === 1 ? "" : "s"}, ${res.failed.length} failed`,
+                    "error",
+                );
+            } else {
+                notify(res.failed[0]?.error ?? "Failed to approve workflows", "error");
+            }
+
+            setTimeout(() => {
+                if (repoRef.current === targetRepo) {
+                    loadQueue(targetRepo, true);
+                }
+            }, 2500);
+        } catch (e) {
+            if (repoRef.current === targetRepo) {
+                notify(
+                    e instanceof Error ? e.message : "Failed to approve workflows",
+                    "error",
+                );
+            }
+        } finally {
+            if (repoRef.current === targetRepo) {
+                setApprovingAllCi(false);
+            }
+        }
+    }, [prs, notify, loadQueue]);
+
     const activeItems = actionQueue.filter(
         (item) => item.status === "queued" || item.status === "running",
     );
@@ -509,8 +579,10 @@ export default function Dashboard() {
                     loading={loading}
                     hasMore={hasMore}
                     loadingMore={loadingMore}
+                    approvingAllCi={approvingAllCi}
                     onLoadMore={loadMore}
                     onRefresh={() => loadQueue(repo)}
+                    onApproveAllCi={handleApproveAllCi}
                 />
                 <Box sx={{ flex: "2 1 0", minWidth: 0, display: "flex", flexDirection: "column", minHeight: 0 }}>
                     {selected === null ? (
