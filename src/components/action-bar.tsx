@@ -22,10 +22,8 @@ import {
     Tooltip,
     Typography,
 } from "@mui/material";
-import CheckRounded from "@mui/icons-material/CheckRounded";
 import MergeRounded from "@mui/icons-material/Merge";
 import CloseRounded from "@mui/icons-material/CloseRounded";
-import SkipNextRounded from "@mui/icons-material/SkipNextRounded";
 import QuickreplyRounded from "@mui/icons-material/QuickreplyRounded";
 import EditNoteRounded from "@mui/icons-material/EditNoteRounded";
 import PlayCircleFilledWhiteRounded from "@mui/icons-material/PlayCircleFilledWhiteRounded";
@@ -41,29 +39,21 @@ type Notify = (message: string, severity?: "success" | "error" | "info") => void
 export default function ActionBar({
     pr,
     checks,
-    ownerBlocked,
-    onApproved,
     onMerged,
     onClosed,
-    onSkipped,
     onRefreshPr,
     onRefreshChecks,
     notify,
 }: {
     pr: PrDetail;
     checks: ChecksPayload | null;
-    ownerBlocked?: boolean;
-    onApproved: () => void;
-    onMerged: (alreadyApproved: boolean) => void;
+    onMerged: () => void;
     onClosed: (selectedLabels: string[], comment: string) => void;
-    onSkipped?: () => void;
     onRefreshPr?: () => void;
     onRefreshChecks?: () => void;
     notify: Notify;
 }) {
     const [busy, setBusy] = useState<string | null>(null);
-    const [approved, setApproved] = useState(false);
-    const [mergeOpen, setMergeOpen] = useState(false);
     const [closeOpen, setCloseOpen] = useState(false);
 
     const refreshRef = useRef(onRefreshPr);
@@ -84,22 +74,6 @@ export default function ActionBar({
         } finally {
             setBusy(null);
         }
-    };
-
-    const approve = () =>
-        run("approve", async () => {
-            await api(`/api/pr/${pr.number}/review`, {
-                method: "POST",
-                body: JSON.stringify({ event: "APPROVE" }),
-            });
-            setApproved(true);
-            notify(`Approved #${pr.number}`);
-            onApproved();
-        });
-
-    const merge = () => {
-        setMergeOpen(false);
-        onMerged(approved);
     };
 
     const updateBranch = () =>
@@ -171,9 +145,6 @@ export default function ActionBar({
     // Reasons merging is blocked right now.
     const blockReasons: string[] = [];
     const warnings: string[] = [];
-    if (ownerBlocked) {
-        blockReasons.push("subdomain owner mismatch (unless ci bypass owner check is applied)");
-    }
     if (!checks) {
         blockReasons.push("loading checks");
     } else {
@@ -186,7 +157,9 @@ export default function ActionBar({
             blockReasons.push("checks are still pending");
         }
         if (failing.length > 0) {
-            blockReasons.push(`${failing.length} failing check${failing.length > 1 ? "s" : ""}`);
+            blockReasons.push(
+                `${failing.length} failing check${failing.length > 1 ? "s" : ""} (${failing.map((c) => c.name).join(", ")})`,
+            );
         }
         if (
             awaitingApproval.length === 0 &&
@@ -208,6 +181,7 @@ export default function ActionBar({
     }
     const mergeUnknown = pr.mergeable === null; // GitHub still computing
     const mergeBlocked = blockReasons.length > 0 || mergeUnknown;
+    const visibleBlockReasons = blockReasons.filter((r) => r !== "loading checks");
 
     const summary = awaitingApproval.length > 0
         ? { color: "warning.main", text: "CI needs approval" }
@@ -227,7 +201,25 @@ export default function ActionBar({
 
     return (
         <>
-            <Paper
+            <Stack spacing={1}>
+                {visibleBlockReasons.length > 0 && (
+                    <Alert
+                        severity="warning"
+                        sx={{
+                            py: 0.5,
+                            px: 1.5,
+                            borderRadius: "16px",
+                            border: "1px solid",
+                            borderColor: "warning.main",
+                            "& .MuiAlert-message": { py: 0.5 },
+                        }}
+                    >
+                        <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                            Can&apos;t merge: {visibleBlockReasons.join(" · ")}
+                        </Typography>
+                    </Alert>
+                )}
+                <Paper
                 elevation={0}
                 sx={(theme) => ({
                     display: "flex",
@@ -339,30 +331,6 @@ export default function ActionBar({
                     </span>
                 </Tooltip>
 
-                <Tooltip title="Skip to next PR">
-                    <span>
-                        <Button
-                            variant="outlined"
-                            size="small"
-                            startIcon={<SkipNextRounded />}
-                            disabled={busy !== null}
-                            onClick={() => onSkipped?.()}
-                            sx={{
-                                ...btnSx,
-                                borderColor: "outlineVariant",
-                                bgcolor: "surfaceContainer",
-                                color: "text.primary",
-                                "&:hover": {
-                                    borderColor: "outline",
-                                    bgcolor: "surfaceContainerHighest",
-                                },
-                            }}
-                        >
-                            Skip
-                        </Button>
-                    </span>
-                </Tooltip>
-
                 <Box sx={{ flex: 1, minWidth: 4 }} />
 
                 {/* Primary review actions */}
@@ -407,24 +375,6 @@ export default function ActionBar({
                 >
                     Close
                 </Button>
-                <Button
-                    variant="outlined"
-                    color={approved ? "success" : "primary"}
-                    size="small"
-                    startIcon={<CheckRounded />}
-                    disabled={busy !== null || approved}
-                    onClick={approve}
-                    sx={{
-                        ...btnSx,
-                        "&:hover": {
-                            bgcolor: approved ? "success.main" : "primary.main",
-                            borderColor: approved ? "success.main" : "primary.main",
-                            color: approved ? "success.contrastText" : "primary.contrastText",
-                        },
-                    }}
-                >
-                    {approved ? "Approved" : "Approve"}
-                </Button>
                 <Tooltip
                     title={
                         blockReasons.length > 0
@@ -444,65 +394,15 @@ export default function ActionBar({
                             size="small"
                             startIcon={<MergeRounded />}
                             disabled={busy !== null || mergeBlocked}
-                            onClick={() => setMergeOpen(true)}
+                            onClick={onMerged}
                             sx={btnSx}
                         >
                             Merge
                         </Button>
                     </span>
                 </Tooltip>
-            </Paper>
-
-            {/* Merge confirmation */}
-            <Dialog open={mergeOpen} onClose={() => setMergeOpen(false)} maxWidth="xs" fullWidth>
-                <DialogTitle>Merge #{pr.number}?</DialogTitle>
-                <DialogContent>
-                    <Stack spacing={1.5} sx={{ pt: 0.5 }}>
-                        <Typography variant="body2" sx={{ color: "text.secondary" }}>
-                            This will {!approved && "approve and "}merge the PR via a merge commit and publish the DNS records.
-                        </Typography>
-                        {blockReasons.length > 0 && (
-                            <Alert severity="error">
-                                Can't merge: {blockReasons.join(", ")}.
-                            </Alert>
-                        )}
-                        {mergeUnknown && (
-                            <Alert severity="info">
-                                Checking whether this PR can be merged. If this doesn't resolve,
-                                refresh the PR.
-                            </Alert>
-                        )}
-                        {awaitingApproval.length > 0 && (
-                            <Alert severity="warning">
-                                {awaitingApproval.length} workflow run
-                                {awaitingApproval.length > 1 ? "s are" : " is"} waiting for approval.
-                                Click &ldquo;Approve CI&rdquo; first.
-                            </Alert>
-                        )}
-                        {pendingCount > 0 && (
-                            <Alert severity="warning">
-                                Checks are still running.
-                            </Alert>
-                        )}
-                    </Stack>
-                </DialogContent>
-                <DialogActions>
-                    <Button variant="text" onClick={() => setMergeOpen(false)}>
-                        Cancel
-                    </Button>
-                    <Button
-                        variant="contained"
-                        onClick={merge}
-                        disabled={busy === "merge" || mergeBlocked}
-                    >
-                        {busy === "merge"
-                            ? "Merging…"
-                            : mergeBlocked
-                              ? "Blocked"
-                              : "Confirm merge"}
-                    </Button>
-                </DialogActions>
-            </Dialog>
+                </Paper>
+            </Stack>
 
             {/* Close dialog */}
             <CloseDialog

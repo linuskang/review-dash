@@ -133,16 +133,14 @@ export default function ReviewPanel({
     onSyncQueue,
     onMerge,
     onClosePr,
-    onSkip,
     notify,
 }: {
     prNumber: number;
     pr: PrDetail | null;
     onRefreshPr: () => void;
     onSyncQueue?: (patch: Partial<QueuePr>) => void;
-    onMerge: (pr: PrDetail, alreadyApproved: boolean) => void;
+    onMerge: (pr: PrDetail) => void;
     onClosePr: (pr: PrDetail, selectedLabels: string[], comment: string) => void;
-    onSkip?: () => void;
     notify: Notify;
 }) {
     const [files, setFiles] = useState<PrFile[] | null>(null);
@@ -439,7 +437,7 @@ export default function ReviewPanel({
 
                                     {ownerCheck && ownerCheck.mismatches.length > 0 && (
                                         <Alert
-                                            severity={ownerCheck.bypassed ? "info" : "error"}
+                                            severity={ownerCheck.bypassed ? "info" : "warning"}
                                             sx={{ mt: 2 }}
                                         >
                                             <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
@@ -633,13 +631,10 @@ export default function ReviewPanel({
                                 <ActionBar
                                     pr={pr}
                                     checks={checks}
-                                    ownerBlocked={ownerCheck?.ok === false}
-                                    onApproved={() => onRefreshPr()}
-                                    onMerged={(alreadyApproved) => onMerge(pr, alreadyApproved)}
+                                    onMerged={() => onMerge(pr)}
                                     onClosed={(selectedLabels, comment) =>
                                         onClosePr(pr, selectedLabels, comment)
                                     }
-                                    onSkipped={() => onSkip?.()}
                                     onRefreshPr={onRefreshPr}
                                     onRefreshChecks={loadChecks}
                                     notify={notify}

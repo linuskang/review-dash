@@ -341,15 +341,13 @@ export default function Dashboard() {
     );
 
     const handleMergePr = useCallback(
-        (pr: PrDetail, alreadyApproved: boolean) => {
+        (pr: PrDetail) => {
             enqueuePrAction(pr, "merge", async (targetRepo) => {
-                if (!alreadyApproved) {
-                    await api(`/api/pr/${pr.number}/review`, {
-                        method: "POST",
-                        body: JSON.stringify({ event: "APPROVE" }),
-                        repo: targetRepo,
-                    });
-                }
+                await api(`/api/pr/${pr.number}/review`, {
+                    method: "POST",
+                    body: JSON.stringify({ event: "APPROVE" }),
+                    repo: targetRepo,
+                });
                 await api(`/api/pr/${pr.number}/merge`, {
                     method: "POST",
                     body: JSON.stringify({ method: "merge" }),
@@ -382,12 +380,6 @@ export default function Dashboard() {
         },
         [enqueuePrAction],
     );
-
-    const handleSkip = useCallback(() => {
-        if (prs.length <= 1) return;
-        const idx = prs.findIndex((p) => p.number === selected);
-        setSelected(prs[(idx + 1) % prs.length].number);
-    }, [prs, selected]);
 
     const activeItems = actionQueue.filter(
         (item) => item.status === "queued" || item.status === "running",
@@ -548,7 +540,6 @@ export default function Dashboard() {
                             onSyncQueue={(patch) => selected && handleQueuePatch(selected, patch)}
                             onMerge={handleMergePr}
                             onClosePr={handleClosePr}
-                            onSkip={handleSkip}
                             notify={notify}
                         />
                     )}
