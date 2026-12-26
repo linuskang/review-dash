@@ -4,7 +4,10 @@ import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import {
     Box,
+    Button,
     Card,
+    Chip,
+    CircularProgress,
     IconButton,
     Stack,
     Tooltip,
@@ -16,15 +19,35 @@ import VisibilityOffRounded from "@mui/icons-material/VisibilityOffRounded";
 import VisibilityRounded from "@mui/icons-material/VisibilityRounded";
 import ChevronRightRounded from "@mui/icons-material/ChevronRightRounded";
 import ChevronLeftRounded from "@mui/icons-material/ChevronLeftRounded";
+import PhotoCameraRounded from "@mui/icons-material/PhotoCameraRounded";
+import LanguageRounded from "@mui/icons-material/LanguageRounded";
+import { api } from "@/lib/client";
 import { parsePrBody } from "@/lib/parse";
 import type { PrDetail } from "@/lib/types";
 
 const STORAGE_KEY = "isd_preview_open";
 
+type PreviewMode = "live" | "screenshot";
+
+interface ProbeResult {
+    ok: boolean;
+    status: number | null;
+    finalUrl: string;
+    frameBlocked: boolean;
+    reason: string | null;
+    hasCfScreenshot: boolean;
+}
+
 export default function PreviewColumn({ pr }: { pr: PrDetail | null }) {
     const [open, setOpen] = useState(true);
     const [showPreview, setShowPreview] = useState(true);
     const [previewKey, setPreviewKey] = useState(0);
+    const [forceRefreshShot, setForceRefreshShot] = useState(false);
+    const [probe, setProbe] = useState<ProbeResult | null>(null);
+    const [probing, setProbing] = useState(false);
+    const [mode, setMode] = useState<PreviewMode>("live");
+    const [shotLoading, setShotLoading] = useState(false);
+    const [shotError, setShotError] = useState(false);
 
     useEffect(() => {
         const stored = window.localStorage.getItem(STORAGE_KEY);
@@ -45,6 +68,71 @@ export default function PreviewColumn({ pr }: { pr: PrDetail | null }) {
         parsedUrl && typeof window !== "undefined" && new URL(parsedUrl).origin === window.location.origin
             ? null
             : parsedUrl;
+
+    // Probe headers on URL change to detect X-Frame-Options / CSP frame-ancestors and auto-switch to screenshot.
+    useEffect(() => {
+        if (!previewUrl) {
+            setProbe(null);
+            setProbing(false);
+            setMode("live");
+            setShotLoading(false);
+            setShotError(false);
+            return;
+        }
+        let cancelled = false;
+        setProbing(true);
+        setProbe(null);
+        setForceRefreshShot(false);
+        setShotError(false);
+
+        api<ProbeResult>(`/api/preview/check?url=${encodeURIComponent(previewUrl)}`)
+            .then((res) => {
+                if (cancelled) return;
+                setProbe(res);
+                if (res.frameBlocked) {
+                    setMode("screenshot");
+                    setShotLoading(true);
+                } else {
+                    setMode("live");
+                    setShotLoading(false);
+                }
+            })
+            .catch(() => {
+                if (cancelled) return;
+                setProbe(null);
+                setMode("live");
+                setShotLoading(false);
+            })
+            .finally(() => {
+                if (!cancelled) setProbing(false);
+            });
+
+        return () => {
+            cancelled = true;
+        };
+    }, [previewUrl]);
+
+    const handleModeChange = (next: PreviewMode) => {
+        if (next === mode) return;
+        setMode(next);
+        if (next === "screenshot") {
+            setShotError(false);
+            setShotLoading(true);
+        }
+    };
+
+    const handleReload = () => {
+        if (mode === "screenshot") {
+            setForceRefreshShot(true);
+            setShotError(false);
+            setShotLoading(true);
+        }
+        setPreviewKey((k) => k + 1);
+    };
+
+    const screenshotSrc = previewUrl
+        ? `/api/preview/screenshot?url=${encodeURIComponent(previewUrl)}${forceRefreshShot ? "&refresh=1" : ""}&k=${previewKey}`
+        : null;
 
     if (!open) {
         return (
@@ -101,11 +189,70 @@ export default function PreviewColumn({ pr }: { pr: PrDetail | null }) {
                         borderColor: "outlineVariant",
                     }}
                 >
-                    <Typography variant="subtitle2" sx={{ flex: 1 }}>
+                    <Typography variant="subtitle2" sx={{ flex: 1, minWidth: 0 }} noWrap>
                         Website preview
                     </Typography>
                     {previewUrl && (
                         <>
+                            <Stack
+                                direction="row"
+                                spacing={0.25}
+                                sx={{
+                                    bgcolor: "surfaceContainer",
+                                    borderRadius: "999px",
+                                    p: 0.25,
+                                    border: "1px solid",
+                                    borderColor: "outlineVariant",
+                                    mr: 0.5,
+                                }}
+                            >
+                                <Tooltip title="Live interactive iframe">
+                                    <Button
+                                        size="small"
+                                        startIcon={<LanguageRounded sx={{ fontSize: 14 }} />}
+                                        onClick={() => handleModeChange("live")}
+                                        sx={{
+                                            minHeight: 24,
+                                            px: 1,
+                                            py: 0,
+                                            fontSize: 11.5,
+                                            fontWeight: 600,
+                                            borderRadius: "999px",
+                                            textTransform: "none",
+                                            bgcolor: mode === "live" ? "primaryContainer" : "transparent",
+                                            color: mode === "live" ? "onPrimaryContainer" : "text.secondary",
+                                            "&:hover": {
+                                                bgcolor: mode === "live" ? "primaryContainer" : "surfaceContainerHigh",
+                                            },
+                                        }}
+                                    >
+                                        Live
+                                    </Button>
+                                </Tooltip>
+                                <Tooltip title="Rendered full-page screenshot (bypasses iframe blocks)">
+                                    <Button
+                                        size="small"
+                                        startIcon={<PhotoCameraRounded sx={{ fontSize: 14 }} />}
+                                        onClick={() => handleModeChange("screenshot")}
+                                        sx={{
+                                            minHeight: 24,
+                                            px: 1,
+                                            py: 0,
+                                            fontSize: 11.5,
+                                            fontWeight: 600,
+                                            borderRadius: "999px",
+                                            textTransform: "none",
+                                            bgcolor: mode === "screenshot" ? "primaryContainer" : "transparent",
+                                            color: mode === "screenshot" ? "onPrimaryContainer" : "text.secondary",
+                                            "&:hover": {
+                                                bgcolor: mode === "screenshot" ? "primaryContainer" : "surfaceContainerHigh",
+                                            },
+                                        }}
+                                    >
+                                        Shot
+                                    </Button>
+                                </Tooltip>
+                            </Stack>
                             <Tooltip title={showPreview ? "Hide" : "Show"}>
                                 <IconButton size="small" onClick={() => setShowPreview((s) => !s)}>
                                     {showPreview ? (
@@ -115,8 +262,8 @@ export default function PreviewColumn({ pr }: { pr: PrDetail | null }) {
                                     )}
                                 </IconButton>
                             </Tooltip>
-                            <Tooltip title="Reload">
-                                <IconButton size="small" onClick={() => setPreviewKey((k) => k + 1)}>
+                            <Tooltip title={mode === "screenshot" ? "Retake screenshot" : "Reload"}>
+                                <IconButton size="small" onClick={handleReload}>
                                     <RefreshRounded fontSize="small" />
                                 </IconButton>
                             </Tooltip>
@@ -133,6 +280,43 @@ export default function PreviewColumn({ pr }: { pr: PrDetail | null }) {
                         </IconButton>
                     </Tooltip>
                 </Stack>
+
+                {previewUrl && showPreview && probe && (probe.frameBlocked || !probe.ok) && (
+                    <Stack
+                        direction="row"
+                        spacing={1}
+                        sx={{
+                            alignItems: "center",
+                            px: 1.5,
+                            py: 0.625,
+                            borderBottom: "1px solid",
+                            borderColor: "outlineVariant",
+                            bgcolor: !probe.ok ? "errorContainer" : "surfaceContainer",
+                            color: !probe.ok ? "onErrorContainer" : "text.secondary",
+                        }}
+                    >
+                        {probe.status && !probe.ok && (
+                            <Chip
+                                size="small"
+                                label={`HTTP ${probe.status}`}
+                                sx={{
+                                    height: 18,
+                                    fontSize: 10.5,
+                                    fontWeight: 700,
+                                    bgcolor: "error.main",
+                                    color: "error.contrastText",
+                                }}
+                            />
+                        )}
+                        <Typography variant="caption" noWrap sx={{ flex: 1, fontWeight: 550 }}>
+                            {!probe.ok
+                                ? probe.reason || `Site returned HTTP ${probe.status}`
+                                : mode === "screenshot"
+                                  ? `Showing screenshot — site blocks iframes (${probe.reason})`
+                                  : `Site blocks iframes (${probe.reason})`}
+                        </Typography>
+                    </Stack>
+                )}
 
                 <Box sx={{ flex: 1, minHeight: 0, p: 1.5, display: "flex", flexDirection: "column" }}>
                     {!pr ? (
@@ -151,7 +335,121 @@ export default function PreviewColumn({ pr }: { pr: PrDetail | null }) {
                                 No preview link in the PR description.
                             </Typography>
                         </Stack>
-                    ) : showPreview ? (
+                    ) : !showPreview ? (
+                        <Stack
+                            sx={{
+                                flex: 1,
+                                alignItems: "center",
+                                justifyContent: "center",
+                            }}
+                        >
+                            <Typography variant="body2" sx={{ color: "text.secondary" }}>
+                                Preview hidden.
+                            </Typography>
+                        </Stack>
+                    ) : probing ? (
+                        <Stack
+                            spacing={1.25}
+                            sx={{
+                                flex: 1,
+                                alignItems: "center",
+                                justifyContent: "center",
+                                borderRadius: "16px",
+                                bgcolor: "surfaceContainer",
+                                border: "1px solid",
+                                borderColor: "outlineVariant",
+                            }}
+                        >
+                            <CircularProgress size={22} />
+                            <Typography variant="caption" sx={{ color: "text.secondary" }}>
+                                Checking preview…
+                            </Typography>
+                        </Stack>
+                    ) : mode === "screenshot" && screenshotSrc ? (
+                        <Box
+                            sx={{
+                                flex: 1,
+                                minHeight: 0,
+                                borderRadius: "16px",
+                                overflow: "hidden",
+                                border: "1px solid",
+                                borderColor: "outlineVariant",
+                                bgcolor: "surfaceContainer",
+                                position: "relative",
+                                display: "flex",
+                                flexDirection: "column",
+                            }}
+                        >
+                            {shotLoading && !shotError && (
+                                <Stack
+                                    spacing={1.25}
+                                    sx={{
+                                        position: "absolute",
+                                        inset: 0,
+                                        alignItems: "center",
+                                        justifyContent: "center",
+                                        bgcolor: "surfaceContainer",
+                                        zIndex: 1,
+                                    }}
+                                >
+                                    <CircularProgress size={24} />
+                                    <Typography variant="caption" sx={{ color: "text.secondary" }}>
+                                        Rendering screenshot…
+                                    </Typography>
+                                </Stack>
+                            )}
+                            {shotError ? (
+                                <Stack
+                                    spacing={1.5}
+                                    sx={{
+                                        flex: 1,
+                                        alignItems: "center",
+                                        justifyContent: "center",
+                                        textAlign: "center",
+                                        p: 3,
+                                    }}
+                                >
+                                    <Typography variant="body2" sx={{ color: "text.secondary" }}>
+                                        Could not render a screenshot for this site.
+                                    </Typography>
+                                    <Stack direction="row" spacing={1}>
+                                        <Button size="small" variant="outlined" onClick={handleReload}>
+                                            Retry
+                                        </Button>
+                                        <Button
+                                            size="small"
+                                            variant="contained"
+                                            href={previewUrl}
+                                            target="_blank"
+                                            rel="noreferrer"
+                                            endIcon={<OpenInNewRounded />}
+                                        >
+                                            Open site
+                                        </Button>
+                                    </Stack>
+                                </Stack>
+                            ) : (
+                                <Box sx={{ flex: 1, minHeight: 0, overflowY: "auto", bgcolor: "#fff" }}>
+                                    <Box
+                                        key={`${previewUrl}:${previewKey}:${forceRefreshShot ? "1" : "0"}`}
+                                        component="img"
+                                        src={screenshotSrc}
+                                        alt={`Screenshot of ${previewUrl}`}
+                                        onLoad={() => setShotLoading(false)}
+                                        onError={() => {
+                                            setShotLoading(false);
+                                            setShotError(true);
+                                        }}
+                                        sx={{
+                                            width: "100%",
+                                            height: "auto",
+                                            display: "block",
+                                        }}
+                                    />
+                                </Box>
+                            )}
+                        </Box>
+                    ) : (
                         <Box
                             sx={{
                                 flex: 1,
@@ -172,18 +470,6 @@ export default function PreviewColumn({ pr }: { pr: PrDetail | null }) {
                                 sx={{ width: "100%", height: "100%", border: 0, display: "block", bgcolor: "#fff" }}
                             />
                         </Box>
-                    ) : (
-                        <Stack
-                            sx={{
-                                flex: 1,
-                                alignItems: "center",
-                                justifyContent: "center",
-                            }}
-                        >
-                            <Typography variant="body2" sx={{ color: "text.secondary" }}>
-                                Preview hidden.
-                            </Typography>
-                        </Stack>
                     )}
                 </Box>
             </Card>
